@@ -1,9 +1,9 @@
-# 대만 IT 월매출 대시보드
+# Taiwan Samurai (대만사무라이) — 대만 IT 월매출 대시보드
 
 대만 상장(TWSE)·상장OTC(TPEx) 전자·IT 기업의 **월별 영업수익**을 모아
 단일 HTML 대시보드로 만드는 도구입니다.
 
-**📊 대시보드: https://cbturbomax.github.io/taiwan-it-revenue/**
+**📊 대시보드: https://cbturbomax.github.io/Taiwan-Samurai/**
 
 대만은 상장사가 매출을 **월 단위로** 공시합니다(익월 10일 마감). 분기 실적을
 기다리지 않고 AI 서버 공급망의 수요 변화를 한 달 단위로 볼 수 있다는 뜻이고,

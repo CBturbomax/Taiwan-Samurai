@@ -204,7 +204,7 @@ jobs:
           {
             echo "### 대시보드 갱신"
             echo ""
-            echo "- https://cbturbomax.github.io/taiwan-it-revenue/"
+            echo "- https://cbturbomax.github.io/Taiwan-Samurai/"
             if [ -f dashboard.html ]; then
               echo "- dashboard.html: $(du -h dashboard.html | cut -f1)"
             fi

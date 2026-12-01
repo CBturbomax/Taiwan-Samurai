@@ -600,6 +600,11 @@ h1 {{ font-size:38px; font-weight:800; margin:0 0 6px; letter-spacing:-.5px; }}
   border-radius:6px;
 }}
 .cbmark-e {{ margin-left:.28em; font-size:.92em; vertical-align:-0.02em; }}
+h1.brandh {{ display:flex; align-items:center; gap:14px; font-size:44px; }}
+.brand-mark {{ width:68px; height:68px; flex:none; object-fit:contain; }}
+.brand-accent {{ color:#ffa826; }}
+.brand-by {{ font-size:.42em; font-weight:500; color:#8b97a3; margin-left:.2em; white-space:nowrap; }}
+.brand-sub {{ display:block; font-size:.4em; font-weight:600; color:#8b97a3; letter-spacing:0; margin-top:2px; }}
 h2 {{
   font-size:26px; font-weight:700; margin:52px 0 14px;
   padding-left:14px; border-left:6px solid var(--a3);
@@ -3148,10 +3153,10 @@ def render(rows, prows, ref_ym, pending, stats, meta) -> str:
         f'<div class="topline">AI서버 부품군 <b>{n_bom}종목</b> · '
         f'<b>{len(bom_groups.GROUPS)}그룹</b> · 기준월 <b>{esc(ref_ym)}</b> · '
         f'갱신 {esc(built)} KST</div>',
-        f'<h1>대만 IT 월매출 by CB'
-        + (f'<img class="cbmark" src="{LOGO_DATA_URI}" alt="">'
-           if LOGO_DATA_URI else '<span class="cbmark-e">&#128526;</span>')
-        + '</h1>',
+        '<h1 class="brandh">'
+        + (f'<img class="brand-mark" src="{LOGO_DATA_URI}" alt="">' if LOGO_DATA_URI else '')
+        + '<span>Taiwan <span class="brand-accent">Samurai</span> <span class="brand-by">by CB</span>'
+        + '<span class="brand-sub">대만 IT 월매출</span></span></h1>',
         f'<p class="sub">기준월 <b style="color:var(--a1)">{esc(ref_ym)}</b> '
         f'&nbsp;·&nbsp; {it_total}개 종목 &nbsp;·&nbsp; 금액 단위 <b>백만 NTD</b></p>',
         '<div class="cards">',
@@ -3179,7 +3184,7 @@ def render(rows, prows, ref_ym, pending, stats, meta) -> str:
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>대만 IT 월매출 by CB {esc(ref_ym)}</title>
+<title>Taiwan Samurai · 대만 IT 월매출 {esc(ref_ym)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@300..800&display=swap"

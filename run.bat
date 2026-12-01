@@ -19,8 +19,8 @@ REM ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
 
-set REPO=CBturbomax/taiwan-it-revenue
-set SITE=https://cbturbomax.github.io/taiwan-it-revenue/
+set REPO=CBturbomax/Taiwan-Samurai
+set SITE=https://cbturbomax.github.io/Taiwan-Samurai/
 set RUNS=https://github.com/%REPO%/actions
 
 REM cheap guard: warn if any batch file here has non-ASCII bytes, which is what

@@ -22,7 +22,7 @@ import sys
 import urllib.request
 from datetime import datetime
 
-LIVE = "https://cbturbomax.github.io/taiwan-it-revenue/"
+LIVE = "https://cbturbomax.github.io/Taiwan-Samurai/"
 # build.py는 항상 KST로 찍는다. 그래야 서버(UTC 실행)와 이 PC의 시각을
 # 같은 기준으로 비교할 수 있다. 'KST' 꼬리표가 없으면 시간대를 알 수 없는
 # 옛 빌드이므로 비교를 거부한다.

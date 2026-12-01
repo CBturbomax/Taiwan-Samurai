@@ -98,13 +98,13 @@ if not "%PUBRC%"=="0" (
   echo [WARN] deploy failed -- data and dashboard are fine.
   echo [WARN] see log\publish.log; the next run retries automatically.
 ) else (
-  echo   https://cbturbomax.github.io/taiwan-it-revenue/
+  echo   https://cbturbomax.github.io/Taiwan-Samurai/
 )
 
 echo.
 echo ============================================================
 echo  DONE.  Opening the dashboard...
-echo  Web:  https://cbturbomax.github.io/taiwan-it-revenue/
+echo  Web:  https://cbturbomax.github.io/Taiwan-Samurai/
 echo ============================================================
 start "" "%~dp0dashboard.html"
 endlocal

@@ -2563,7 +2563,7 @@ function bcDates(F){                      // 날짜는 세로로, 좁으면 건�
   for (var k = F.n-1; k >= 0; k -= step)
     o.push('<text class="ax" transform="translate('+(F.X(k)+F.f*.36).toFixed(1)+','+(F.H-F.PB+10)
       + ') rotate(-90)" text-anchor="end" style="font-size:'+F.f+'px">'+bcYm(F.a+k)+'</text>');
-  o.push('<rect class="axhit" x="'+F.PL+'" y="'+(F.H-F.PB)+'" width="'+(F.slot*F.n).toFixed(1)+'" height="'+F.PB+'"/>');
+  o.push('<rect class="axhit" role="slider" aria-label="기간" x="'+F.PL+'" y="'+(F.H-F.PB)+'" width="'+(F.slot*F.n).toFixed(1)+'" height="'+F.PB+'"/>');
   return o.join('');
 }
 function bcTick(F, y, t, zero){
@@ -2742,9 +2742,11 @@ function bcMark(m, svg){
   tip.innerHTML = '<b>'+bcYm(m)+'</b><br><b style="color:#5B9BD5">'+_mn(s[m])+'</b> 백만 NTD'
     + BCD.map(function(d){ var v = D[d[0]][m]; return v == null ? '' : '<br>'+d[2]+' <b style="color:'+d[1]+'">'+bcP(v)+'</b>'; }).join('');
   tip.classList.add('on');
-  var k = svg.clientWidth/svg.viewBox.baseVal.width, left = svg.offsetLeft + x*k, tw = tip.offsetWidth;
+  // svg에는 offsetLeft가 없다. 화면 좌표로 잰다
+  var sb = svg.getBoundingClientRect(), cb = c.getBoundingClientRect();
+  var k = sb.width/svg.viewBox.baseVal.width, left = sb.left-cb.left + x*k, tw = tip.offsetWidth;
   tip.style.left = Math.max(4, left + tw + 34 > c.clientWidth ? left - tw - 24 : left + 24) + 'px';
-  tip.style.top = (svg.offsetTop + svg.clientHeight*.3) + 'px';
+  tip.style.top = (sb.top-cb.top + sb.height*.3) + 'px';
 }
 function wireBig(){
   var box = document.getElementById('mdBig');

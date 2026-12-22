@@ -784,6 +784,7 @@ table.clickable tbody tr {{ cursor:pointer; }}
   background:var(--panel); border:1px solid var(--line); border-radius:14px;
   width:min(920px,100%); max-height:92vh; display:flex; flex-direction:column;
   box-shadow:0 24px 60px rgba(0,0,0,.6);
+  color-scheme:dark;
   overflow-y:auto;   /* 차트+표가 화면보다 길면 창 안에서 내린다(밖으로 넘치지 않게) */
 }}
 .mdbox > * {{ flex:none; }}

@@ -17,12 +17,15 @@ var CSS = `
 .sz-wrap{font-family:'42dot Sans',system-ui,sans-serif;color:#e8edf3;
   border-bottom:1px solid #2a3542;padding:4px 4px 18px;margin-bottom:6px}
 .sz-bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;padding:12px 0 14px}
-.sz-lab{font-size:20px;font-weight:800;color:#FFCB05;margin-right:4px}
-.sz-chip{background:#1c2531;border:1px solid #2a3542;border-radius:999px;
-  font-family:inherit;font-size:18px;font-weight:700;padding:7px 13px;cursor:pointer;
-  display:inline-flex;align-items:center;gap:7px;color:#8b97a5}
-.sz-chip .d{width:11px;height:11px;border-radius:50%;background:currentColor}
-.sz-chip.off{opacity:.3}
+.sz-lab{font-size:27px;font-weight:800;color:#fff;letter-spacing:-.5px}
+.sz-unit{font-size:18px;font-weight:600;color:#fff}
+/* 범례는 차트 밖 아래 가운데 한 줄 (사용자 지정 2026-12-22) */
+.sz-years{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 26px;margin:12px 0 4px}
+.sz-chip{background:none;border:0;font-family:inherit;font-size:21px;font-weight:800;
+  padding:6px 2px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
+.sz-chip .d{width:30px;height:5px;border-radius:3px;background:currentColor}
+.sz-chip.off{opacity:.38}
+@media(max-width:600px){.sz-chip{font-size:16px;gap:7px}.sz-chip .d{width:18px;height:4px}.sz-years{gap:2px 14px}}
 .sz-fold{background:#1c2531;border:1px solid #2a3542;border-radius:9px;color:#8b97a5;
   font-family:inherit;font-size:18px;font-weight:700;padding:8px 13px;cursor:pointer}
 .sz-plot{position:relative}
@@ -35,7 +38,7 @@ var CSS = `
 .sz-tip b{font-size:19px}
 .sz-tip i{display:inline-block;width:10px;height:10px;border-radius:50%;
   margin-right:7px;font-style:normal}
-.sz-note{color:#8b97a5;font-size:17px;margin:10px 0 0;line-height:1.5}
+.sz-note{color:#8b97a5;font-size:15px;margin:6px 0 0;line-height:1.5;text-align:center}
 .sz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
   gap:10px;margin-top:14px}
 .sz-st{background:#1c2531;border:1px solid #2a3542;border-radius:9px;padding:11px 14px}
@@ -110,11 +113,11 @@ function profile(by) {
 /* 최신 연도일수록 밝고 굵게, 오래될수록 회색으로 물러난다 */
 function styleOf(y, latest) {
   return [
-    { c: "#FFCB05", w: 3.4 },
-    { c: "#ED7D31", w: 2.7 },
-    { c: "#5B9BD5", w: 2.2 },
-    { c: "#7a8a99", w: 1.7 },
-    { c: "#4a5560", w: 1.5 }
+    { c: "#FFCB05", w: 4 },
+    { c: "#ED7D31", w: 3.2 },
+    { c: "#5B9BD5", w: 3 },
+    { c: "#9aa9b7", w: 2.2 },
+    { c: "#66747f", w: 2 }
   ][Math.min(latest - y, 4)];
 }
 
@@ -130,16 +133,29 @@ function niceTicks(lo, hi, n) {
 }
 
 /* ───────────── SVG 차트 ───────────── */
-var W = 880, H = 300, PL = 78, PR = 16, PT = 16, PB = 36;
-var IW = W - PL - PR, IH = H - PT - PB;
-var X = function (m) { return PL + IW * m / 11; };
+/* 화면 폭 그대로 그린다(폰은 폰 폭) */
+var W = 880, H = 440, PL = 66, PR = 110, PT = 30, PB = 40, IW, IH, INS = 26, MOB = false;
+var X = function (m) { return PL + INS + (IW - INS) * m / 11; };
+function size(w) {
+  W = Math.max(300, Math.round(w || 880)); MOB = W < 600;
+  H = MOB ? 360 : 440; PL = MOB ? 44 : 62; PR = MOB ? 74 : 112; INS = MOB ? 14 : 26; PB = MOB ? 32 : 40;
+  IW = W - PL - PR; IH = H - PT - PB;
+}
+size(880);
+/* 큰 회사는 십억, 작은 회사는 백만 단위로 짧게 */
+function unitOf(by) {
+  var mx = 0;
+  Object.keys(by).forEach(function (y) { by[y].forEach(function (v) { if (v > mx) mx = v; }); });
+  return mx >= 9950 ? { d: 1000, t: "(단위: 십억 NTD)" } : { d: 1, t: "(단위: 백만 NTD)" };
+}
+function num(v) { return Math.abs(v) >= 9.95 ? Math.round(v).toLocaleString() : v.toFixed(1); }
 
 function buildChart(by, off, mode) {
   var years = Object.keys(by).map(Number).sort(function (a, b) { return a - b; })
     .filter(function (y) { return off.indexOf(y) < 0; });
   if (!years.length) return null;
   var latest = Math.max.apply(null, Object.keys(by).map(Number));
-  var idx = mode === "idx";
+  var idx = mode === "idx", U = unitOf(by);
 
   var series = years.map(function (y) {
     return {
@@ -161,16 +177,16 @@ function buildChart(by, off, mode) {
   lo = Math.max(0, lo - pad); hi = hi + pad;
   var Y = function (v) { return PT + IH * (1 - (v - lo) / (hi - lo)); };
 
-  var g = [];
+  var g = [], fa = MOB ? 12 : 16;
 
   // 가로 격자 + y축 라벨
   niceTicks(lo, hi, 4).forEach(function (t) {
     var yy = Y(t).toFixed(1);
     g.push('<line x1="' + PL + '" y1="' + yy + '" x2="' + (W - PR) + '" y2="' + yy +
            '" stroke="#232d38" stroke-width="1"/>');
-    g.push('<text x="' + (PL - 10) + '" y="' + (+yy + 7) +
-           '" text-anchor="end" font-size="20" fill="#8b97a5">' +
-           (idx ? t : (t / 1000).toLocaleString() + "k") + "</text>");
+    g.push('<text x="' + (PL - 9) + '" y="' + (+yy + 5) +
+           '" text-anchor="end" font-size="' + fa + '" font-weight="700" fill="#c5cdd6">' +
+           (idx ? t : (+(t / U.d).toFixed(2)).toLocaleString()) + "</text>");
   });
 
   // 계절지수 모드의 기준선 100
@@ -181,8 +197,8 @@ function buildChart(by, off, mode) {
 
   // x축 라벨
   MON.forEach(function (m, i) {
-    g.push('<text x="' + X(i).toFixed(1) + '" y="' + (H - PB + 26) +
-           '" text-anchor="middle" font-size="20" fill="#8b97a5">' + m + "</text>");
+    g.push('<text x="' + X(i).toFixed(1) + '" y="' + (H - PB + (MOB ? 22 : 28)) +
+           '" text-anchor="middle" font-size="' + (MOB ? 11 : 17) + '" font-weight="700" fill="#c5cdd6">' + (MOB ? i + 1 : m) + "</text>");
   });
 
   // 연도별 선 (null 구간은 끊는다)
@@ -202,9 +218,41 @@ function buildChart(by, off, mode) {
     s.d.forEach(function (v, i) {
       if (v == null) return;
       g.push('<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) +
-             '" r="' + (s.y === latest ? 4.5 : 3) + '" fill="' + s.st.c + '"/>');
+             '" r="' + (s.y === latest ? (MOB ? 4.5 : 6.5) : (MOB ? 3 : 4.5)) + '" fill="' + s.st.c + '"/>');
     });
   });
+
+  // 숫자: 최신 연도부터, 다른 숫자와 겹치지 않는 자리에. 색은 선 색
+  var put = [], txt = [], fs = MOB ? 11.5 : 16, fn = MOB ? 14 : 20;
+  var T = function (x, y, t, c, f, a) {
+    return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + a + '" font-size="' + f +
+      '" font-weight="800" fill="' + c + '" stroke="#161d25" stroke-width="4" stroke-linejoin="round" paint-order="stroke">' + t + "</text>";
+  };
+  var ends = [];
+  series.slice().reverse().forEach(function (s) {
+    var last = -1;
+    s.d.forEach(function (v, i) { if (v != null) last = i; });
+    if (last < 0) return;
+    ends.push({ y: Y(s.d[last]), t: s.y + "년", c: s.st.c });
+    s.d.forEach(function (v, i) {
+      if (v == null) return;
+      var big = s.y === latest && i === last, f = big ? fs * 1.3 : fs;
+      var t = idx ? String(Math.round(v)) : num(v / U.d), w = twW(t, f), y0 = Y(v), x = X(i);
+      var a = i && s.d[i - 1] != null ? Y(s.d[i - 1]) : y0, b = i < 11 && s.d[i + 1] != null ? Y(s.d[i + 1]) : y0;
+      var up = y0 - 11, dn = y0 + f + 5, ys = (a + b) / 2 < y0 ? [dn, up, dn + f, up - f] : [up, dn, up - f, dn + f];
+      for (var k = 0; k < ys.length; k++) {
+        var y = ys[k];
+        if (y - f < 0 || y > H - PB - 2) continue;
+        if (put.some(function (p) { return Math.abs(p[0] - x) < (p[2] + w) / 2 + 3 && Math.abs(p[1] - y) < Math.max(f, p[3]) * .88; })) continue;
+        put.push([x, y, w, f]);
+        txt.push(T(x, y, t, s.st.c, +f.toFixed(1), "middle"));
+        return;
+      }
+    });
+  });
+  twSpread(ends, PT - 10, H - PB, fn * 1.25);
+  ends.forEach(function (e) { txt.push(T(W - PR + (MOB ? 18 : 30), e.p + fn * .36, e.t, e.c, fn, "start")); });
+  g = g.concat(txt);
 
   // 호버용 세로선 + 투명 히트박스
   g.push('<line class="sz-vl" x1="0" y1="' + PT + '" x2="0" y2="' + (PT + IH) +
@@ -218,7 +266,7 @@ function buildChart(by, off, mode) {
   return {
     svg: '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet">' +
          g.join("") + "</svg>",
-    series: series, idx: idx
+    series: series, idx: idx, unit: U.t
   };
 }
 
@@ -243,12 +291,13 @@ function install(table) {
   box.innerHTML =
     '<div class="sz-bar">' +
       '<span class="sz-lab">계절성</span>' +
+      '<span class="sz-unit"></span>' +
       '<div style="flex:1"></div>' +
-      '<span class="sz-years"></span>' +
       '<button class="sz-fold">접기</button>' +
     "</div>" +
     '<div class="sz-body">' +
       '<div class="sz-plot"><div class="sz-tip"></div></div>' +
+      '<div class="sz-years"></div>' +
       '<p class="sz-note"></p>' +
       '<div class="sz-stats"></div>' +
     "</div>";
@@ -270,8 +319,8 @@ function install(table) {
       var s = styleOf(y, latest);
       return '<button class="sz-chip' + (st.off.indexOf(y) < 0 ? "" : " off") +
         '" data-y="' + y + '" style="color:' + s.c + '">' +
-        '<span class="d"></span><span style="color:#e8edf3">' + y + "</span></button>";
-    }).join(" ");
+        '<span class="d"></span><span style="color:#fff">' + y + "년</span></button>";
+    }).join("");
     Array.prototype.forEach.call(box.querySelectorAll(".sz-chip"), function (b) {
       b.onclick = function () {
         var y = +b.dataset.y, k = st.off.indexOf(y);
@@ -289,14 +338,16 @@ function install(table) {
         "표에서 년월·매출을 읽지 못했습니다. 첫 열이 YYYY-MM 형식인지 확인하세요.";
       return;
     }
+    size(plot.clientWidth);
     var c = buildChart(st.by, st.off, st.mode);
     if (!c) { plot.innerHTML = '<div class="sz-tip"></div>'; return; }
 
     plot.innerHTML = c.svg;
+    box.querySelector(".sz-unit").textContent = c.unit;
     plot.appendChild(tip);
 
     box.querySelector(".sz-note").textContent =
-      "금액(백만 NTD)입니다. 점선은 12개월이 안 찬 연도입니다. 하단 지표는 완전연도만 사용합니다.";
+      "점선 = 아직 12개월이 다 안 찬 해";
 
     // 호버
     var vl = plot.querySelector(".sz-vl");

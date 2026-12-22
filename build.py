@@ -727,7 +727,15 @@ td.biz {{ color:#c9d6e0; font-size:17px; white-space:normal; min-width:280px; }}
 .cind {{ font-size:16px; font-weight:400; color:var(--mute); margin-top:2px; }}
 svg.ch {{ display:block; width:100%; height:auto; background:var(--bg); border-radius:6px; }}
 svg.ch text {{ font-family:inherit; fill:var(--fg); }}
-svg.ch .cl {{ font-size:22px; font-weight:700; }}      /* 22px bold, as specified */
+svg.ch .cl {{ font-size:27px; font-weight:800; }}
+svg.ch .cend text {{ font-weight:800; }}
+.lgout {{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 28px; margin:14px 0 6px; }}
+.lgk {{ position:relative; display:flex; align-items:center; gap:10px; padding:6px 2px; font-size:21px; font-weight:800; color:#fff; cursor:pointer; }}
+.lgk input {{ position:absolute; opacity:0; width:100%; height:100%; left:0; top:0; margin:0; cursor:pointer; }}
+.lgk i {{ width:30px; height:5px; border-radius:3px; display:inline-block; }}
+.lgk:has(input:not(:checked)) {{ opacity:.38; }}
+.lgk:has(input:focus-visible) {{ outline:2px solid var(--a1); }}
+@media (max-width:600px) {{ .lgk {{ font-size:17px; gap:7px; }} .lgk i {{ width:20px; height:4px; }} .lgout {{ gap:2px 18px; }} }}
 svg.ch .cmax {{ fill:var(--a2); }}
 /* MOM_COL / LINE_COL are the same palette entries, spelled with the names that
    exist before this f-string is evaluated */
@@ -817,8 +825,8 @@ table.mdtab {{ width:100%; }}
 table.mdtab thead th {{ background:#1b232b; cursor:default; }}
 table.mdtab tbody td {{ font-size:19px; padding:9px 16px; }}
 svg.ch .csep {{ fill:var(--mute); font-weight:400; }}
-svg.ch .cs {{ font-size:15px; fill:var(--mute); font-weight:400; }}
-svg.ch .ct {{ font-size:16px; fill:var(--mute); }}
+svg.ch .cs {{ font-size:16px; fill:#c5cdd6; font-weight:600; }}
+svg.ch .ct {{ font-size:19px; fill:#c5cdd6; font-weight:700; }}
 .cbiz {{
   min-height:30px; margin:8px 2px 0; padding-top:8px;
   border-top:1px dashed var(--line); color:#c9d6e0; font-size:17px; line-height:1.4;
@@ -1010,7 +1018,7 @@ table.hm tr.tiny th.hl {{ background:#151b21; color:#8b9aa6; }}
 .gmback[hidden] {{ display:none; }}
 .gmbox {{
   background:var(--panel); border:1px solid var(--line); border-radius:14px;
-  width:min(1560px,100%); max-height:94vh; display:flex; flex-direction:column;
+  width:min(1160px,100%); max-height:94vh; display:flex; flex-direction:column;
   box-shadow:0 24px 60px rgba(0,0,0,.65);
 }}
 .gmhead {{
@@ -1034,18 +1042,19 @@ table.hm tr.tiny th.hl {{ background:#151b21; color:#8b9aa6; }}
   display:inline-block; width:22px; height:5px; border-radius:3px;
 }}
 .gmh3 {{
-  font-size:19px; font-weight:700; color:#c9d6e0; margin:16px 0 4px;
-  display:flex; align-items:baseline; gap:10px;
+  font-size:27px; font-weight:800; color:#fff; margin:26px 0 8px; letter-spacing:-.5px;
+  display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;
 }}
-.gmh3 span {{ font-size:16px; font-weight:400; color:var(--mute); }}
+.gmh3 span {{ font-size:18px; font-weight:600; color:#fff; letter-spacing:0; }}
+.gmnote {{ font-size:15px; color:var(--mute); text-align:center; margin-top:6px; }}
+@media (max-width:600px) {{ .gmh3 {{ font-size:21px; }} .gmh3 span {{ font-size:15px; }} .gmbody {{ padding:4px 10px 16px; }} }}
 svg.gc {{ width:100%; height:auto; display:block;
           background:#0f1419; border:1px solid var(--line); border-radius:8px; }}
 svg.gc text {{ font-family:inherit; }}
-svg.gc .gax {{ font-size:15px; fill:var(--mute); }}
+svg.gc .gax {{ font-weight:700; fill:#c5cdd6; }}
 svg.gc .gzl {{ stroke:#5a6874; stroke-width:1.4; stroke-dasharray:5 5; }}
 svg.gc .ggl {{ stroke:#1e2831; stroke-width:1; }}
-svg.gc .glb {{ font-size:15px; font-weight:700; text-anchor:middle; }}
-svg.gc .glbg {{ fill:rgba(10,15,20,.86); rx:2; }}
+svg.gc .gv {{ font-weight:800; paint-order:stroke; stroke:#0f1419; stroke-width:4px; stroke-linejoin:round; }}
 table.gmtab {{ width:100%; margin-top:6px; }}
 table.gmtab thead th {{ background:#1b232b; cursor:pointer; font-size:18px; }}
 table.gmtab tbody td {{ font-size:19px; padding:9px 14px; }}
@@ -1549,8 +1558,8 @@ def render_movers(rows, ref_ym, sec=3):
 # One <svg> per stock, hand-emitted. A charting library would ship its own
 # runtime plus a JSON copy of every series; 37 <rect>s and one <polyline> per
 # stock costs about a kilobyte.
-CW, CH = 540, 300              # viewBox
-PL, PR = 12, 528               # plot left / right
+CW, CH = 540, 288              # viewBox
+PL, PR = 12, 452               # plot left / right (오른쪽은 선 끝 이름 자리)
 PT, PB = 62, 246               # plot top / bottom (above PT sits the label row)
 BAR_FILL = ACCENT2             # #5B9BD5 bars    = monthly revenue
 LINE_COL = ACCENT3             # #ED7D31 line    = YoY%
@@ -1655,11 +1664,11 @@ def chart_svg(rec: dict, axis: list[str], skip: int = 0,
         segs.append(seg)
     for s in segs:
         out.append(f'<polyline class="yoyline" points="{" ".join(s)}" fill="none" '
-                   f'stroke="{LINE_COL}" stroke-width="2.4" '
+                   f'stroke="{LINE_COL}" stroke-width="3.4" '
                    f'stroke-linejoin="round" stroke-linecap="round"/>')
     if segs:
         lx, ly = segs[-1][-1].split(",")
-        out.append(f'<circle class="yoydot" cx="{lx}" cy="{ly}" r="3.6" '
+        out.append(f'<circle class="yoydot" cx="{lx}" cy="{ly}" r="5.5" '
                    f'fill="{LINE_COL}"/>')
 
     # MoM line. It shares the YoY zero line so both read against one baseline,
@@ -1700,8 +1709,8 @@ def chart_svg(rec: dict, axis: list[str], skip: int = 0,
                        f'<title>{label} {v:+,.1f}% '
                        f'(±{MOM_CLIP:.0f}% 초과, 선은 클리핑)</title></circle>')
 
-    sub_line(moms, "mom", MOM_COL, 1.4, 0.75, "MoM")
-    sub_line(qoqs, "qoq", QOQ_COL, 1.8, 0.9, "QoQ")
+    sub_line(moms, "mom", MOM_COL, 2.2, 0.85, "MoM")
+    sub_line(qoqs, "qoq", QOQ_COL, 2.6, 0.95, "QoQ")
 
     # label row: max revenue on the left, the last drawn month's MoM/YoY/QoQ on
     # the right. 축이 카드마다 끝나는 달이 달라서(7월을 낸 회사는 7월, 아직인
@@ -1709,26 +1718,23 @@ def chart_svg(rec: dict, axis: list[str], skip: int = 0,
     # 헤더 숫자와 선의 마지막 점이 같은 달을 가리킨다.
     h = len(axis) - 1
     mom, yoy, qoq = moms[h], yoys[h], qoqs[h]
-    out.append(f'<text x="{PL}" y="30" class="cl cmax">{mn(rev_max)}</text>')
+    out.append(f'<text x="{PL}" y="28" class="cl cmax">{mn(rev_max)}</text>')
     out.append(f'<text x="{PL}" y="50" class="cs">최대 · 백만 NTD</text>')
-    # 켜진 선의 숫자만 보여야 하는데, 구분자까지 함께 사라져야 해서 tspan을
-    # CSS로 숨기는 방식으로는 " / +67.9" 같은 꼴이 남는다. 값은 data-hdr에
-    # 실어두고 토글할 때 JS가 통째로 다시 그린다. 서버는 기본 상태로 그린다.
-    out.append(f'<text x="{PR}" y="30" class="cl chdr" text-anchor="end"></text>')
-    out.append(f'<text x="{PR}" y="50" class="cs chlbl" text-anchor="end"></text>')
+    # 선 끝 이름(YoY +64% 등)은 켜진 선만 보여야 하므로 JS(renderHeaders)가 그린다.
+    # 값은 data-hdr, 선 끝 높이는 data-end 에 실어 둔다.
+    out.append('<g class="cend"></g>')
 
     # sparse month ticks -- 오른쪽 끝에서 거꾸로 6개월씩. 앞에서부터 찍고
     # 마지막 칸에 라벨을 하나 더 얹으면, 축 길이가 6의 배수일 때 그 둘이
     # 같은 자리에 겹쳐 글자가 뭉개진다(37칸에서 26/07이 두 번 찍혔다).
-    step = 6
+    step = 12
     for i in range(n - 1, -1, -step):
         ym = axis[i]
-        if i == n - 1:
-            out.append(f'<text x="{PR}" y="{PB + 24}" class="ct" '
-                       f'text-anchor="end">{ym[2:4]}/{ym[5:7]}</text>')
-        else:
-            out.append(f'<text x="{PL + i * slot + slot / 2:.1f}" y="{PB + 24}" '
-                       f'class="ct" text-anchor="middle">{ym[2:4]}/{ym[5:7]}</text>')
+        t = f"{ym[2:4]}년 {int(ym[5:7])}월"
+        cx = PL + i * slot + slot / 2
+        if cx < 46:
+            continue
+        out.append(f'<text x="{cx:.1f}" y="{PB + 28}" class="ct" text-anchor="middle">{t}</text>')
     # --- 월별 숫자 라벨 -----------------------------------------------------
     # viewBox는 540 고정이고 1열 전체폭에서 약 3배로 확대되므로, CSS 11px로
     # 보이려면 user unit 기준 3.7이어야 한다. 3열일 때는 읽을 수 없는 크기지만
@@ -1744,9 +1750,11 @@ def chart_svg(rec: dict, axis: list[str], skip: int = 0,
 
     out.append("</svg>")
     svg = "".join(out)
-    hdr = "|".join("" if v is None else f"{v:+,.1f}" for v in (mom, yoy, qoq))
-    # 카드마다 기준월이 다를 수 있으므로 헤더 숫자 옆에 그 달을 적는다.
-    extra = f' data-hdr="{hdr}" data-hm="{axis[h][2:4]}/{axis[h][5:7]}"'
+    hdr = "|".join("" if v is None else f"{v:+,.0f}" for v in (mom, yoy, qoq))
+    ends = "|".join("" if v is None else f"{f(v):.1f}"
+                    for v, f in ((mom, mom_y), (yoy, line_y), (qoq, mom_y)))
+    # 기준월은 x축 오른쪽 끝 날짜가 말해 준다.
+    extra = f' data-hdr="{hdr}" data-end="{ends}"'
     if LABEL_MODE == "js":
         # JS가 파이썬과 똑같은 축을 재현하도록 스케일 파라미터를 실어 보낸다.
         # 축 계산을 JS에 복제하면 선과 라벨이 어긋나기 시작한다.
@@ -1872,11 +1880,11 @@ def render_charts(rows, ref_ym: str, n_months: int, stats: dict | None = None,
            '막대·YoY·MoM은 각각 독립 스케일이고, 점선이 공통 0% 기준선입니다.'
            + (f'<br><br><b>마지막 칸 {esc(pend_ym)}은 공시 진행 중인 달</b>입니다. '
               '이미 낸 회사만 옅은 막대로 그려지고, 아직 안 낸 회사는 그 칸이 '
-              '비어 있습니다 &mdash; <b>빈 칸 = 미발표</b>입니다. 오른쪽 위 '
+              '비어 있습니다 &mdash; <b>빈 칸 = 미발표</b>입니다. 선 끝 '
               '숫자도 그 카드가 실제로 그린 마지막 달 기준이라, 카드마다 '
               f'{esc(pend_ym[2:4])}/{esc(pend_ym[5:7])}과 '
               f'{esc(ref_ym[2:4])}/{esc(ref_ym[5:7])}이 섞여 있습니다. '
-              '숫자 왼쪽에 그 달을 적어 두었습니다. '
+              '아래 오른쪽 끝 날짜가 그 달입니다. '
               '<b>다른 섹션은 전부 완결월 기준</b>이라 이 섹션만 다릅니다.'
               if pend_ym else "")
            + '<br><br><b>클릭</b> 하면 전체 이력 월별 상세표가 열립니다 '
@@ -1894,16 +1902,15 @@ def render_charts(rows, ref_ym: str, n_months: int, stats: dict | None = None,
             f'<span class="info" tabindex="0">&#9432;<span class="tip">{tip}</span></span>'
             f'</h2>',
             # MoM은 계절성이 커서 평소엔 꺼둔다. 필요할 때만 켠다.
-            '<div class="thinbar">'
-            f'<label class="chk momtog"><input type="checkbox" id="tgYoy" checked>'
-            f'<span class="sw" style="background:{LINE_COL}"></span>YoY</label>'
-            f'<label class="chk momtog"><input type="checkbox" id="tgMom">'
-            f'<span class="sw" style="background:{MOM_COL}"></span>MoM</label>'
-            f'<label class="chk momtog"><input type="checkbox" id="tgQoq" checked>'
-            f'<span class="sw" style="background:{QOQ_COL}"></span>QoQ</label>'
-            '<span class="hintw">|</span>'
-            '<label class="chk momtog"><input type="checkbox" id="numToggle">'
-            '숫자 표시</label>'
+            # 범례는 차트 밖 가운데 한 줄 (사용자 지정 2026-12-22). 누르면 선이 꺼지고 켜진다.
+            '<div class="lgout">'
+            f'<label class="lgk"><input type="checkbox" id="tgYoy" checked>'
+            f'<i style="background:{LINE_COL}"></i>YoY</label>'
+            f'<label class="lgk"><input type="checkbox" id="tgQoq" checked>'
+            f'<i style="background:{QOQ_COL}"></i>QoQ</label>'
+            f'<label class="lgk"><input type="checkbox" id="tgMom">'
+            f'<i style="background:{MOM_COL}"></i>MoM</label>'
+            '<label class="lgk"><input type="checkbox" id="numToggle">숫자 표시</label>'
             '</div>']
     return "\n".join(head + body)
 
@@ -2687,35 +2694,51 @@ function wsum3(s, i){
 }
 // 헤더 숫자는 켜진 선만 보여야 하고 구분자도 같이 사라져야 해서 통째로 다시 그린다.
 var NSX = 'http://www.w3.org/2000/svg';
-function renderHeaders(){
-  var on = {
-    mom: !document.body.classList.contains('hide-mom'),
-    yoy: !document.body.classList.contains('hide-yoy'),
-    qoq: !document.body.classList.contains('hide-qoq')
-  };
-  document.querySelectorAll('svg.ch[data-hdr]').forEach(function(svg){
-    var v = svg.dataset.hdr.split('|');            // mom | yoy | qoq
-    var val = svg.querySelector('.chdr'), lab = svg.querySelector('.chlbl');
-    if (!val || !lab) return;
-    while (val.firstChild) val.removeChild(val.firstChild);
-    var order = [['mom', v[0], 'cmom', 'MoM'], ['yoy', v[1], 'cyoy', 'YoY'],
-                 ['qoq', v[2], 'cqoq', 'QoQ']];
-    var names = [], first = true;
-    order.forEach(function(o){
-      if (!on[o[0]]) return;
-      if (!first){
-        var sep = document.createElementNS(NSX, 'tspan');
-        sep.setAttribute('class', 'csep'); sep.textContent = ' / ';
-        val.appendChild(sep);
-      }
-      var t = document.createElementNS(NSX, 'tspan');
-      t.setAttribute('class', o[2]); t.textContent = o[1] || '-';
-      val.appendChild(t);
-      names.push(o[3] + '%');
-      first = false;
+/* 42dot Sans 굵은 글씨 폭 어림 */
+function twW(t, fs){
+  var w = 0; t = String(t);
+  for (var i = 0; i < t.length; i++){
+    var c = t.charAt(i);
+    w += c > 'ㄱ' ? .88 : /[0-9+]/.test(c) ? .63 : /[.,: -]/.test(c) ? .36 : .8;
+  }
+  return w * fs;
+}
+/* 선 끝 이름이 붙으면 위아래로 벌린다. E=[{y:..}], h=이름 하나 높이 */
+function twSpread(E, y0, y1, h){
+  E.sort(function(a, b){ return a.y - b.y; });
+  h = Math.min(h, (y1 - y0) / Math.max(1, E.length));
+  E.forEach(function(e){ e.p = Math.max(y0 + h/2, Math.min(y1 - h/2, e.y)); });
+  for (var r = 0; r < 200; r++){
+    var mv = 0;
+    for (var i = 1; i < E.length; i++){
+      var d = h - (E[i].p - E[i-1].p);
+      if (d > .1){ E[i-1].p -= d/2; E[i].p += d/2; mv = 1; }
+    }
+    E.forEach(function(e, i){
+      e.p = Math.max(y0 + h/2 + i*h, Math.min(y1 - h/2 - (E.length-1-i)*h, e.p));
     });
-    // 카드마다 기준월이 다르므로(7월 발표분 / 완결월 6월) 달을 같이 적는다
-    lab.textContent = (svg.dataset.hm ? svg.dataset.hm + '  ' : '') + names.join(' / ');
+    if (!mv) break;
+  }
+  return h;
+}
+function renderHeaders(){
+  var off = document.body.classList;
+  var defs = [['mom', 0, 'MoM', '__C_MOM__'], ['yoy', 1, 'YoY', '__C_YOY__'], ['qoq', 2, 'QoQ', '__C_QOQ__']]
+    .filter(function(d){ return !off.contains('hide-' + d[0]); });
+  document.querySelectorAll('svg.ch[data-hdr]').forEach(function(svg){
+    var v = svg.dataset.hdr.split('|'), y = (svg.dataset.end || '').split('|');
+    var g = svg.querySelector('.cend');
+    if (!g) return;
+    var E = [];
+    defs.forEach(function(d){
+      if (v[d[1]] !== '' && y[d[1]] !== '') E.push({y:+y[d[1]], n:d[2], v:v[d[1]] + '%', c:d[3]});
+    });
+    twSpread(E, 58, 254, 48);
+    g.innerHTML = E.map(function(e){
+      var fs = Math.min(24, 24 * 74 / twW(e.v, 24));
+      return '<text x="463" y="' + (e.p - 4).toFixed(1) + '" style="fill:' + e.c + ';font-size:19px">' + e.n + '</text>'
+        + '<text x="463" y="' + (e.p + 19).toFixed(1) + '" style="fill:' + e.c + ';font-size:' + fs.toFixed(1) + 'px">' + e.v + '</text>';
+    }).join('');
   });
 }
 function wireLineToggles(){
@@ -2817,19 +2840,19 @@ GROUP_HTML = """
       <button class="mdnav" id="gmPrev" title="이전 부품군 (&larr;)">&#9664;</button>
       <span class="mdpos" id="gmPos"></span>
       <button class="mdnav" id="gmNext" title="다음 부품군 (&rarr;)">&#9654;</button>
-      <label class="chk gmck"><input type="checkbox" id="gcYoy" checked>
-        <span class="sw" style="background:__C_YOY__"></span>YoY</label>
-      <label class="chk gmck"><input type="checkbox" id="gcMom">
-        <span class="sw" style="background:__C_MOM__"></span>MoM</label>
-      <label class="chk gmck"><input type="checkbox" id="gcQoq" checked>
-        <span class="sw" style="background:__C_QOQ__"></span>QoQ</label>
       <button class="mdx" id="gmClose" title="닫기 (ESC)">&#10005;</button>
     </div>
     <div class="gmbody">
       <div class="gmh3">부품군 합계 매출 <span id="gmBarSub"></span></div>
-      <svg class="gc" id="gcBar" viewBox="0 0 1400 250"></svg>
+      <svg class="gc" id="gcBar"></svg>
       <div class="gmh3">증감률 <span id="gmLineSub"></span></div>
-      <svg class="gc" id="gcLine" viewBox="0 0 1400 360"></svg>
+      <svg class="gc" id="gcLine"></svg>
+      <div class="lgout">
+        <label class="lgk"><input type="checkbox" id="gcYoy" checked><i style="background:__C_YOY__"></i>YoY</label>
+        <label class="lgk"><input type="checkbox" id="gcQoq" checked><i style="background:__C_QOQ__"></i>QoQ</label>
+        <label class="lgk"><input type="checkbox" id="gcMom"><i style="background:__C_MOM__"></i>MoM</label>
+      </div>
+      <div class="gmnote" id="gmLineNote"></div>
       <div class="gmh3">소속 종목 <span id="gmMemSub"></span></div>
       <div id="gmTab"></div>
     </div>
@@ -2937,44 +2960,69 @@ function gpc(v, d){
   if (v == null) return '';
   return (v > 0 ? '+' : '') + v.toFixed(d == null ? 1 : d);
 }
-function gcAxisX(s, PL, slot, y, n){
-  var step = Math.ceil(n / 16), o = [];
-  for (var i = n - 1; i >= 0; i -= step)      // 기준월부터 거꾸로 = 항상 찍힌다
-    o.push('<text class="gax" x="' + (PL + i*slot + slot/2).toFixed(1) + '" y="' + y
-         + '" text-anchor="middle">' + GAXIS[s+i].slice(2).replace('-','/') + '</text>');
+function gcYm(ym){ return ym.slice(2, 4) + '년 ' + (+ym.slice(5, 7)) + '월'; }
+/* 화면 폭 그대로 그린다. 글씨가 화면에서 실제 크기로 보이게. */
+function gcBox(id, hp, hm){
+  var el = document.getElementById(id), W = Math.round(el.clientWidth) || 1080, mob = W < 600;
+  var H = mob ? hm : hp;
+  el.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  return {W:W, H:H, mob:mob, f:mob ? 12 : 15};
+}
+function gcAxisX(s, PL, slot, y, n, f){          // 날짜는 세로로 세워 달마다
+  var step = Math.max(1, Math.ceil((f + 2) / slot)), o = [];
+  for (var i = n - 1; i >= 0; i -= step){
+    var x = PL + i*slot + slot/2 + f*.36;
+    o.push('<text class="gax" transform="translate(' + x.toFixed(1) + ',' + y + ') rotate(-90)" text-anchor="end" style="font-size:'
+      + f + 'px' + (i === n-1 ? ';fill:#FFCB05' : '') + '">' + gcYm(GAXIS[s+i]) + '</text>');
+  }
   return o.join('');
 }
+function gcNice(hi){
+  var raw = (hi || 1)/5, m = Math.pow(10, Math.floor(Math.log(raw)/Math.LN10));
+  var st = [1,2,2.5,5,10].map(function(k){ return k*m; }).filter(function(k){ return k >= raw*.999; })[0];
+  return [Math.ceil(hi/st - 1e-9)*st, st];
+}
+function gcBn(v){ v = v/1e6; return v >= 9.95 ? Math.round(v).toLocaleString() : v.toFixed(1); }   // 천 NTD -> 십억 NTD
 function gcBar(g){
   var r = gmRange(), vals = g.sum.slice(r[0], r[1]);
-  var W=1400, H=250, PL=78, PR=18, PT=16, PB=34;
+  var B = gcBox('gcBar', 430, 330), W = B.W, H = B.H, f = B.f;
+  var PL = B.mob ? 44 : 66, PR = 12, PT = 34, PB = B.mob ? 72 : 88;
   var n = vals.length, slot = (W-PL-PR)/n, ih = H-PT-PB;
-  var nz = vals.filter(function(v){ return v != null; });
-  var mx = nz.length ? Math.max.apply(null, nz) : 1;
-  var o = [];
-  for (var k = 0; k <= 4; k++){
-    var y = PT + ih*k/4;
-    o.push('<line class="ggl" x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)
-         + '" y2="'+y.toFixed(1)+'"/>');
-    o.push('<text class="gax" x="'+(PL-9)+'" y="'+(y+5).toFixed(1)+'" text-anchor="end">'
-         + Math.round(mx*(1-k/4)/1000).toLocaleString() + '</text>');
+  var mx = Math.max.apply(null, [1].concat(vals.filter(function(v){ return v != null; })));
+  var nc = gcNice(mx*1.04/1e6), top = nc[0]*1e6, o = [], t = [], put = [];
+  for (var k = 0; k <= nc[0] + 1e-9; k += nc[1]){
+    var y = PT + ih*(1 - k/nc[0]);
+    o.push('<line class="ggl" x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'"/>');
+    o.push('<text class="gax" x="'+(PL-9)+'" y="'+(y+5).toFixed(1)+'" text-anchor="end" style="font-size:'+f+'px">'
+         + (+k.toFixed(2)).toLocaleString() + '</text>');
   }
+  var ew = Math.max.apply(null, vals.map(function(v){ return v == null ? 0 : twW(gcBn(v), 1); }));
+  var fs = Math.min(20, Math.max(B.mob ? 11 : 13, (slot-3)/ew));
   vals.forEach(function(v, i){
     if (v == null) return;
-    var h = ih*v/mx, ym = GAXIS[r[0]+i], pend = (ym === GPEND);
-    o.push('<rect x="'+(PL+i*slot+slot*0.16).toFixed(1)+'" y="'+(H-PB-h).toFixed(1)
-         + '" width="'+(slot*0.68).toFixed(1)+'" height="'+h.toFixed(1)
-         + '" fill="__C_BAR__" opacity="'+(pend ? 0.5 : (ym === GAXIS[GREF] ? 1 : 0.82))
-         + '"><title>' + ym + '  ' + Math.round(v/1000).toLocaleString()
-         + ' 백만 NTD' + (pend ? '  ·  공시 진행 중 (발표분만 합산)' : '')
+    var h = ih*v/top, ym = GAXIS[r[0]+i], pend = (ym === GPEND), last = i === n-1, cx = PL+(i+.5)*slot;
+    o.push('<rect x="'+(cx-slot*.4).toFixed(1)+'" y="'+(H-PB-h).toFixed(1)
+         + '" width="'+(slot*.8).toFixed(1)+'" height="'+Math.max(1, h).toFixed(1)
+         + '" fill="'+(last ? '#FFCB05' : '__C_BAR__')+'" opacity="'+(pend ? .5 : 1)
+         + '"><title>' + gcYm(ym) + '  ' + gcBn(v) + ' 십억 NTD' + (pend ? '  ·  공시 진행 중 (발표분만 합산)' : '')
          + '</title></rect>');
+    var tx = gcBn(v), w = twW(tx, fs), y = H-PB-h-7, x = Math.min(cx, W-w/2-2);
+    for (var q = 0; q < 5; q++){
+      var c = put.filter(function(p){ return Math.abs(p[0]-x) < (p[2]+w)/2+1.5 && Math.abs(p[1]-y) < fs*.86; })[0];
+      if (!c) break;
+      y = c[1] - fs*.9;
+    }
+    put.push([x, y, w]);
+    t.push('<text class="gv" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle" style="fill:'
+         + (last ? '#FFCB05' : '#fff') + ';font-size:'+fs.toFixed(1)+'px">'+tx+'</text>');
   });
-  o.push(gcAxisX(r[0], PL, slot, H-PB+21, n));
-  return o.join('');
+  o.push(gcAxisX(r[0], PL, slot, H-PB+10, n, f));
+  return o.concat(t).join('');
 }
 function gcLine(g){
   var r = gmRange();
-  var W=1400, H=360, PL=78, PR=18, PT=30, PB=34;
-  var defs = [['yoy','__C_YOY__'], ['mom','__C_MOM__'], ['qoq','__C_QOQ__']];
+  var B = gcBox('gcLine', 470, 370), W = B.W, H = B.H, f = B.f, fs = B.mob ? 12 : 16, fn = B.mob ? 14 : 20;
+  var defs = [['yoy','__C_YOY__','YoY'], ['qoq','__C_QOQ__','QoQ'], ['mom','__C_MOM__','MoM']];
   var use = defs.filter(function(d){
     var cb = document.getElementById('gc' + d[0].charAt(0).toUpperCase() + d[0].slice(1));
     return cb && cb.checked;
@@ -2984,62 +3032,66 @@ function gcLine(g){
     g[d[0]].slice(r[0], r[1]).forEach(function(v){ if (v != null) all.push(v); });
   });
   if (!all.length)
-    return '<text class="gax" x="700" y="180" text-anchor="middle">'
-         + '표시할 선이 없습니다</text>';
+    return '<text class="gax" x="'+W/2+'" y="'+H/2+'" text-anchor="middle" style="font-size:18px">표시할 선이 없습니다</text>';
   // 클리핑 없음. 실제 최소/최대에 맞춰 늘린다.
-  var lo = Math.min(0, Math.min.apply(null, all));
-  var hi = Math.max(0, Math.max.apply(null, all));
-  var pad = (hi - lo) * 0.16 || 10;
-  lo -= pad; hi += pad;
-  var n = r[1]-r[0], slot = (W-PL-PR)/n, ih = H-PT-PB;
-  function Y(v){ return PT + (hi-v)/(hi-lo)*ih; }
-  var o = [], tight = slot < 38, fs = tight ? 13 : 15;
-  for (var k = 0; k <= 4; k++){
-    var yv = hi - (hi-lo)*k/4;
-    o.push('<line class="ggl" x1="'+PL+'" y1="'+Y(yv).toFixed(1)+'" x2="'+(W-PR)
+  var lo = Math.min(0, Math.min.apply(null, all)), hi = Math.max(0, Math.max.apply(null, all));
+  var st = gcNice((hi-lo) || 10)[1];
+  lo = Math.floor(lo/st)*st; hi = Math.ceil(hi/st)*st;
+  var PL = B.mob ? 46 : 66, PT = 34, PB = B.mob ? 72 : 88, n = r[1]-r[0];
+  var lastV = {}, NW = 0;
+  use.forEach(function(d){
+    for (var i = n-1; i >= 0; i--) if (g[d[0]][r[0]+i] != null){ lastV[d[0]] = i; break; }
+    if (lastV[d[0]] != null) NW = Math.max(NW, twW(d[2]+' '+gpc(g[d[0]][r[0]+lastV[d[0]]], 0)+'%', fn));
+  });
+  var PR = NW + 14, slot = (W-PL-PR)/n, ih = H-PT-PB, pad = 24;
+  function Y(v){ return PT + pad + (hi-v)/(hi-lo)*(ih-2*pad); }
+  function X(i){ return PL + (i+.5)*slot; }
+  var o = [], t = [], put = [], E = [], Q = [];
+  for (var yv = lo; yv <= hi + 1e-9; yv += st){
+    o.push('<line class="'+(Math.abs(yv) < 1e-9 ? 'gzl' : 'ggl')+'" x1="'+PL+'" y1="'+Y(yv).toFixed(1)+'" x2="'+(W-PR)
          + '" y2="'+Y(yv).toFixed(1)+'"/>');
     o.push('<text class="gax" x="'+(PL-9)+'" y="'+(Y(yv)+5).toFixed(1)
-         + '" text-anchor="end">'+gpc(yv, 0)+'%</text>');
+         + '" text-anchor="end" style="font-size:'+f+'px">'+Math.round(yv).toLocaleString()+'%</text>');
   }
-  o.push('<line class="gzl" x1="'+PL+'" y1="'+Y(0).toFixed(1)+'" x2="'+(W-PR)
-       + '" y2="'+Y(0).toFixed(1)+'"/>');
-  o.push(gcAxisX(r[0], PL, slot, H-PB+21, n));
+  o.push(gcAxisX(r[0], PL, slot, H-PB+10, n, f));
+  var rad = slot < 14 ? 3 : 5;
   use.forEach(function(d){
-    var vals = g[d[0]].slice(r[0], r[1]), seg = [], pts = [];
+    var vals = g[d[0]].slice(r[0], r[1]), seg = [], li = lastV[d[0]];
     vals.forEach(function(v, i){
-      if (v == null){
-        if (seg.length > 1) o.push(gcPoly(seg, d[1]));
-        seg = []; return;
-      }
-      var x = PL + i*slot + slot/2, y = Y(v);
-      seg.push(x.toFixed(1)+','+y.toFixed(1));
-      pts.push([x, y, v, i]);
+      if (v == null){ if (seg.length > 1) o.push(gcPoly(seg, d[1])); seg = []; return; }
+      seg.push(X(i).toFixed(1)+','+Y(v).toFixed(1));
+      var a = vals[i-1] == null ? v : vals[i-1], b = vals[i+1] == null ? v : vals[i+1];
+      if (i !== li) Q.push({x:X(i), y:Y(v), v:v, c:d[1], w:Math.abs(v-(a+b)/2), low:(Y(a)+Y(b))/2 < Y(v)});
     });
     if (seg.length > 1) o.push(gcPoly(seg, d[1]));
-    pts.forEach(function(p){
-      o.push('<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)
-           + '" r="3.4" fill="'+d[1]+'"/>');
+    vals.forEach(function(v, i){
+      if (v != null) o.push('<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="'+(i === li ? rad+1.5 : rad)
+        + '" fill="'+d[1]+'"><title>'+gcYm(GAXIS[r[0]+i])+'  '+d[2]+' '+gpc(v, 0)+'%</title></circle>');
     });
-    // 숫자: YoY/QoQ는 선 위, MoM은 선 아래. 겹치지 않게 층을 어긋나게 놓는다.
-    var dir = (d[0] === 'mom') ? 1 : -1;
-    var base = (d[0] === 'qoq') ? 27 : 12;
-    var lvls = tight ? 3 : 2;
-    pts.forEach(function(p){
-      var t = gpc(p[2], (tight || Math.abs(p[2]) >= 100) ? 0 : 1);
-      var w = t.length*fs*0.56 + 6;
-      var y = p[1] + dir*(base + (p[3] % lvls)*(fs + 3));
-      y = Math.max(PT+13, Math.min(H-PB-2, y));
-      o.push('<rect class="glbg" x="'+(p[0]-w/2).toFixed(1)+'" y="'+(y-fs+1).toFixed(1)
-           + '" width="'+w.toFixed(1)+'" height="'+(fs+2)+'"/>');
-      o.push('<text class="glb" x="'+p[0].toFixed(1)+'" y="'+y.toFixed(1)
-           + '" style="fill:'+d[1]+';font-size:'+fs+'px">'+t+'</text>');
-    });
+    if (li != null) E.push({y:Y(vals[li]), t:d[2]+' '+gpc(vals[li], 0)+'%', c:d[1]});
   });
-  return o.join('');
+  // 숫자: 꼭짓점부터 자리를 잡고, 다른 숫자와 겹치지 않는 곳에만
+  Q.sort(function(a, b){ return b.w - a.w; }).forEach(function(q){
+    var tx = gpc(q.v, 0), w = twW(tx, fs), x = Math.max(PL+w/2-4, q.x), up = q.y-11, dn = q.y+fs+6;
+    var ys = q.low ? [dn, up, dn+fs, up-fs] : [up, dn, up-fs, dn+fs];
+    for (var k = 0; k < ys.length; k++){
+      var y = ys[k];
+      if (y-fs < 2 || y > H-PB-2) continue;
+      if (put.some(function(p){ return Math.abs(p[0]-x) < (p[2]+w)/2+3 && Math.abs(p[1]-y) < fs*.9; })) continue;
+      put.push([x, y, w]);
+      t.push('<text class="gv" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle" style="fill:'+q.c+';font-size:'+fs+'px">'+tx+'</text>');
+      return;
+    }
+  });
+  twSpread(E, PT, H-PB, fn*1.25);
+  E.forEach(function(e){
+    t.push('<text class="gv" x="'+(W-PR+10).toFixed(1)+'" y="'+(e.p+fn*.36).toFixed(1)+'" style="fill:'+e.c+';font-size:'+fn+'px">'+e.t+'</text>');
+  });
+  return o.concat(t).join('');
 }
 function gcPoly(seg, col){
   return '<polyline points="'+seg.join(' ')+'" fill="none" stroke="'+col
-       + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+       + '" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>';
 }
 function gcTable(g){
   var o = ['<table class="gmtab"><thead><tr><th class="l">코드</th>',
@@ -3075,12 +3127,10 @@ function gmRender(){
     + ' &nbsp;·&nbsp; ' + GAXIS[GREF] + ' 매출 <b>' + _mn(g.sum[GREF]) + '</b> 백만 NTD';
   document.getElementById('gmPos').textContent =
       (GORDER.indexOf(GM.key)+1) + ' / ' + GORDER.length;
-  document.getElementById('gmBarSub').textContent =
-      '백만 NTD · ' + GAXIS[r[0]] + ' ~ ' + GAXIS[GAXIS.length-1]
-    + ' (' + (r[1]-r[0]) + '개월) · 모자 이중계상 제거';
-  document.getElementById('gmLineSub').textContent =
-      'YoY 12개월 전 대비 / MoM 전월 대비 / QoQ 3개월 합 대비 · '
-    + '클리핑 없는 실제값 · 점선이 0%';
+  document.getElementById('gmBarSub').textContent = '(단위: 십억 NTD)';
+  document.getElementById('gmLineSub').textContent = '(%)';
+  document.getElementById('gmLineNote').textContent =
+      'YoY = 1년 전 같은 달 대비 · MoM = 지난달 대비 · QoQ = 최근 3개월 합을 그 전 3개월 합과 비교 · 합계는 모자 이중계상 제거';
   document.getElementById('gmMemSub').textContent =
       '각 종목의 최신월 기준 (' + (GPEND ? GPEND + ' 발표분은 노랑, 나머지는 '
       + GAXIS[GREF] : GAXIS[GREF]) + ') · 행을 누르면 그 종목 월별 상세';
@@ -3116,6 +3166,11 @@ function wireGroupModal(){
   });
   b.addEventListener('click', function(e){ if (e.target === b) closeGroup(); });
   document.getElementById('gmClose').addEventListener('click', closeGroup);
+  var gmW = window.innerWidth;
+  window.addEventListener('resize', function(){
+    if (b.hidden || window.innerWidth === gmW) return;
+    gmW = window.innerWidth; gmRender();
+  });
   document.getElementById('gmPrev').addEventListener('click', function(){ gmStep(-1); });
   document.getElementById('gmNext').addEventListener('click', function(){ gmStep(1); });
   ['gcYoy','gcMom','gcQoq'].forEach(function(id){
@@ -3218,7 +3273,7 @@ YoY·MoM·누계YoY는 build 시점에 원본 절대금액에서 매번 재계�
 <script>
 {meta["payload"]}
 {JS}
-{MODAL_JS.replace("__LBL_H__", str(LBL_H)).replace("__LBL_FS__", str(LBL_FS)).replace("__LBL_ZIG__", str(LBL_ZIG))}
+{MODAL_JS.replace("__C_YOY__", LINE_COL).replace("__C_MOM__", MOM_COL).replace("__C_QOQ__", QOQ_COL).replace("__LBL_H__", str(LBL_H)).replace("__LBL_FS__", str(LBL_FS)).replace("__LBL_ZIG__", str(LBL_ZIG))}
 {GROUP_JS.replace("__C_YOY__", LINE_COL).replace("__C_MOM__", MOM_COL).replace("__C_QOQ__", QOQ_COL).replace("__C_BAR__", BAR_FILL)}
 wire('tAll'); wire('tPend');
 wire('tTL');

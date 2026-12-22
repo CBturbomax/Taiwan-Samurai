@@ -784,7 +784,9 @@ table.clickable tbody tr {{ cursor:pointer; }}
   background:var(--panel); border:1px solid var(--line); border-radius:14px;
   width:min(920px,100%); max-height:92vh; display:flex; flex-direction:column;
   box-shadow:0 24px 60px rgba(0,0,0,.6);
+  overflow-y:auto;   /* 차트+표가 화면보다 길면 창 안에서 내린다(밖으로 넘치지 않게) */
 }}
+.mdbox > * {{ flex:none; }}
 .mdhead {{ padding:18px 22px 12px; border-bottom:1px solid var(--line); }}
 .mdtitle {{ display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; }}
 .mdcode {{ color:#8fb8dc; font-weight:800; font-size:26px; }}
@@ -810,6 +812,7 @@ td.unfiled {{ color:#6d7a85; font-style:italic; font-weight:400; }}
 .mdbar {{
   display:flex; align-items:center; gap:10px; padding:10px 22px;
   border-bottom:1px solid var(--line);
+  position:sticky; top:0; z-index:6; background:var(--panel);
 }}
 .mdnav, .mdcsv, .mdx {{
   background:#0b1015; color:var(--fg); border:1px solid var(--line);
@@ -2539,6 +2542,7 @@ function openModal(code, list){
   tb.innerHTML = html;
   b.hidden = false;
   b.querySelector('.mdscroll').scrollTop = 0;
+  b.querySelector('.mdbox').scrollTop = 0;
   document.body.style.overflow = 'hidden';
 }
 function closeModal(){

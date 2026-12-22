@@ -15,7 +15,7 @@
 /* ───────────── 스타일 주입 ───────────── */
 var CSS = `
 .sz-wrap{font-family:'42dot Sans',system-ui,sans-serif;color:#e8edf3;
-  border-bottom:1px solid #2a3542;padding:4px 4px 18px;margin-bottom:6px}
+  border-bottom:1px solid #2a3542;padding:4px 22px 18px;margin-bottom:6px}
 .sz-bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;padding:12px 0 14px}
 .sz-lab{font-size:27px;font-weight:800;color:#fff;letter-spacing:-.5px}
 .sz-unit{font-size:18px;font-weight:600;color:#fff}
@@ -25,7 +25,7 @@ var CSS = `
   padding:6px 2px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
 .sz-chip .d{width:30px;height:5px;border-radius:3px;background:currentColor}
 .sz-chip.off{opacity:.38}
-@media(max-width:600px){.sz-chip{font-size:16px;gap:7px}.sz-chip .d{width:18px;height:4px}.sz-years{gap:2px 14px}}
+@media(max-width:600px){.sz-wrap{padding:4px 10px 14px}.sz-chip{font-size:16px;gap:7px}.sz-chip .d{width:18px;height:4px}.sz-years{gap:2px 14px}}
 .sz-fold{background:#1c2531;border:1px solid #2a3542;border-radius:9px;color:#8b97a5;
   font-family:inherit;font-size:18px;font-weight:700;padding:8px 13px;cursor:pointer}
 .sz-plot{position:relative}
@@ -406,6 +406,13 @@ function install(table) {
     st.off = [];
     reload(); chips(); draw();
   }).observe(table, { childList: true, subtree: true });
+
+  // 창 폭이 바뀌면(폰 돌리기 등) 새 폭으로 다시 그린다
+  var rw = window.innerWidth;
+  window.addEventListener("resize", function () {
+    if (window.innerWidth === rw || !plot.clientWidth) return;
+    rw = window.innerWidth; draw();
+  });
 
   reload(); chips(); draw();
 }

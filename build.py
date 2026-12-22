@@ -782,7 +782,7 @@ table.clickable tbody tr {{ cursor:pointer; }}
 .mdback[hidden] {{ display:none; }}
 .mdbox {{
   background:var(--panel); border:1px solid var(--line); border-radius:14px;
-  width:min(920px,100%); max-height:92vh; display:flex; flex-direction:column;
+  width:min(1060px,100%); max-height:92vh; display:flex; flex-direction:column;
   box-shadow:0 24px 60px rgba(0,0,0,.6);
   color-scheme:dark;
   overflow-y:auto;   /* 차트+표가 화면보다 길면 창 안에서 내린다(밖으로 넘치지 않게) */
@@ -824,6 +824,38 @@ td.unfiled {{ color:#6d7a85; font-style:italic; font-weight:400; }}
 .mdpos {{ font-size:17px; color:var(--mute); min-width:64px; text-align:center; }}
 .mdmsg {{ font-size:17px; color:var(--a1); }}
 .mdx {{ margin-left:auto; }}
+/* 종목 창 큰 차트: 월매출 막대 + YoY·QoQ·MoM 꺾은선을 하나씩 */
+.bc {{ padding:14px 14px 4px; display:grid; gap:14px; border-bottom:1px solid var(--line); }}
+.bccard {{ background:#161d25; border:1px solid #2a3540; padding:14px 14px 10px; position:relative; min-width:0; }}
+.bch {{ font-size:27px; font-weight:800; color:#fff; line-height:1.3; letter-spacing:-.5px; }}
+.bch span {{ font-size:18px; font-weight:600; white-space:nowrap; }}
+.bccard svg {{ width:100%; height:auto; display:block; touch-action:pan-y; user-select:none; -webkit-user-select:none; }}
+.bccard svg text {{ font-family:inherit; pointer-events:none; }}
+.bccard .ax {{ font-weight:700; fill:#e3e8ed; }}
+.bccard .gl {{ stroke:#2a3540; stroke-width:1; }}
+.bccard .zl {{ stroke:#5a6874; stroke-width:1.4; }}
+.bccard .v {{ font-weight:800; paint-order:stroke; stroke:#161d25; stroke-width:4px; stroke-linejoin:round; }}
+.bccard .band {{ fill:#fff; opacity:0; }}
+.bccard .on.band {{ opacity:.07; }}
+.bccard rect.b.on, .bccard circle.on, .bccard text.v.on {{ fill:#FFCB05 !important; }}
+.bccard circle.on {{ stroke:#fff; stroke-width:2.5; }}
+.bccard .sel {{ fill:#fff; opacity:.12; pointer-events:none; }}
+.bccard .sel.back {{ fill:#ED7D31; opacity:.16; }}
+.bccard .axhit {{ fill:transparent; cursor:ew-resize; touch-action:pan-y; }}
+.bcsrc {{ text-align:right; font-size:15px; font-weight:600; color:#c5cdd6; margin-top:2px; }}
+.bctip {{
+  position:absolute; z-index:5; pointer-events:none; display:none; background:#0b1016;
+  border:1px solid #374454; border-radius:8px; padding:9px 13px; font-size:17px; line-height:1.5;
+  white-space:nowrap; box-shadow:0 6px 20px rgba(0,0,0,.55);
+}}
+.bctip.on {{ display:block; }}
+@media (max-width:600px) {{
+  .mdback {{ padding:8px; }}
+  .bc {{ padding:8px 6px 2px; gap:8px; }}
+  .bccard {{ padding:10px 6px 8px; }}
+  .bch {{ font-size:20px; }} .bch span {{ font-size:14px; }}
+  .bcsrc {{ font-size:12px; }} .bctip {{ font-size:14px; padding:7px 10px; }}
+}}
 .mdscroll {{ max-height:500px; border:0; border-radius:0; margin:0; }}
 table.mdtab {{ width:100%; }}
 table.mdtab thead th {{ background:#1b232b; cursor:default; }}
@@ -2458,6 +2490,7 @@ MODAL_HTML = """
       <button class="mdx" id="mdClose" title="닫기 (ESC)">&#10005;</button>
     </div>
       <div class="mddisc"></div>
+    <div id="mdBig" class="bc"></div>
     <div class="scroll mdscroll"><table class="mdtab"><thead><tr>
       <th class="l">년월</th><th>매출</th><th>MoM%</th><th>YoY%</th>
       <th title="최근3개월 합 / 직전3개월 합 - 1">QoQ%</th>
@@ -2465,6 +2498,308 @@ MODAL_HTML = """
     </tr></thead><tbody></tbody></table></div>
   </div>
 </div>
+"""
+
+BIG_JS = r"""
+/* ---- 종목 창 큰 차트 -------------------------------------------------------
+   월매출은 막대, YoY·QoQ·MoM은 꺾은선. 한 그림에 섞지 않고 네 장으로 나누되
+   달 자리(x축)는 네 장이 똑같다. 숫자는 표·카드와 같은 _pct·wsum3로 낸다.
+   날짜 줄을 왼→오로 끌면 그 기간만, 오→왼은 바로 전 기간, 두 번 누르면 전체. */
+var BC = {rg:null, hist:[], drag:null, m:null, W:0};
+var BCD = [['yoy','__C_YOY__','YoY'], ['qoq','__C_QOQ__','QoQ'], ['mom','__C_MOM__','MoM']];
+function bcReset(){ BC.rg = null; BC.hist = []; BC.drag = null; }
+function bcYm(i){ var y = _ym(i); return y.slice(2, 4) + '년 ' + (+y.slice(5, 7)) + '월'; }
+function bcSpan(s){                       // 이 종목이 숫자를 가진 첫 달과 마지막 달
+  var a = 0, b = s.length - 1;
+  while (a < b && s[a] == null) a++;
+  while (b > a && s[b] == null) b--;
+  return [a, b];
+}
+function bcRange(s, mob){
+  var f = bcSpan(s), n = mob ? 18 : 36, r = BC.rg;
+  if (r === 'full') return f;
+  if (r){ var a = Math.max(f[0], r[0]), b = Math.min(f[1], r[1]); if (b > a) return [a, b]; }
+  return [Math.max(f[0], f[1] - n + 1), f[1]];
+}
+/* 42dot Sans 800 글자 폭. 숫자를 촘촘히 놓으려고 실제 값에 맞췄다 */
+function bcW(t, fs){
+  var w = 0; t = String(t);
+  for (var i = 0; i < t.length; i++){
+    var c = t.charAt(i);
+    w += c === '1' ? .49 : c === '7' ? .55 : /[0-9]/.test(c) ? .615 : c === '%' ? .89 : c === '-' ? .47 : .3;
+  }
+  return w*fs;
+}
+function bcUnit(s){                       // 10억 NTD를 넘으면 십억, 아니면 백만. 네 자리 숫자는 칸에 안 들어간다
+  var mx = 0;
+  s.forEach(function(v){ if (v != null) mx = Math.max(mx, Math.abs(v)); });
+  return mx >= .9995e6 ? {d:1e6, t:'십억 NTD'} : {d:1e3, t:'백만 NTD'};
+}
+function bcN(v){
+  var a = Math.abs(v);
+  return a >= 9.95 || a < .05 ? Math.round(v).toLocaleString() : v.toFixed(1);
+}
+function bcP(v){ var t = Math.round(v); return (t === 0 ? 0 : t).toLocaleString() + '%'; }
+function bcAxis(lo, hi, n){               // 보기 좋은 눈금
+  var raw = (hi - lo || 1)/n, m = Math.pow(10, Math.floor(Math.log(raw)/Math.LN10));
+  return [1,2,2.5,5,10].map(function(k){ return k*m; }).filter(function(k){ return k >= raw*.999; })[0];
+}
+function bcFrame(W, H, mob, r){
+  var F = {W:W, H:H, mob:mob, PL:mob ? 40 : 56, PR:mob ? 8 : 14, PT:mob ? 26 : 34, PB:mob ? 66 : 86,
+           a:r[0], n:r[1]-r[0]+1, f:mob ? 11.5 : 16};
+  F.slot = (W-F.PL-F.PR)/F.n;
+  F.X = function(k){ return F.PL + (k+.5)*F.slot; };
+  return F;
+}
+function bcBands(F){
+  var o = [];
+  for (var k = 0; k < F.n; k++)
+    o.push('<rect class="band" data-m="'+(F.a+k)+'" x="'+(F.PL+k*F.slot).toFixed(1)+'" y="0" width="'
+      + F.slot.toFixed(1)+'" height="'+(F.H-F.PB)+'"/>');
+  return o.join('');
+}
+function bcDates(F){                      // 날짜는 세로로, 좁으면 건너뛰되 마지막 달은 꼭
+  var step = Math.max(1, Math.ceil((F.f+1)/F.slot)), o = [];
+  for (var k = F.n-1; k >= 0; k -= step)
+    o.push('<text class="ax" transform="translate('+(F.X(k)+F.f*.36).toFixed(1)+','+(F.H-F.PB+10)
+      + ') rotate(-90)" text-anchor="end" style="font-size:'+F.f+'px">'+bcYm(F.a+k)+'</text>');
+  o.push('<rect class="axhit" x="'+F.PL+'" y="'+(F.H-F.PB)+'" width="'+(F.slot*F.n).toFixed(1)+'" height="'+F.PB+'"/>');
+  return o.join('');
+}
+function bcTick(F, y, t, zero){
+  return '<line class="'+(zero ? 'zl' : 'gl')+'" x1="'+F.PL+'" y1="'+y.toFixed(1)+'" x2="'+(F.W-F.PR)+'" y2="'+y.toFixed(1)+'"/>'
+    + '<text class="ax" x="'+(F.PL-9)+'" y="'+(y+F.f*.35).toFixed(1)+'" text-anchor="end" style="font-size:'+F.f+'px">'+t+'</text>';
+}
+function bcText(x, y, t, c, fs, m){
+  return '<text class="v" data-m="'+m+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle" style="fill:'+c
+    + ';font-size:'+fs.toFixed(1)+'px">'+t+'</text>';
+}
+function bcSvg(F, body){
+  return '<svg viewBox="0 0 '+F.W+' '+F.H+'" data-a="'+F.a+'" data-n="'+F.n+'" data-l="'+F.PL+'" data-s="'+F.slot+'">'+body+'</svg>';
+}
+function bcBars(s, F, U){
+  var v = s.slice(F.a, F.a+F.n).map(function(x){ return x == null ? null : x/U.d; });
+  var ok = v.filter(function(x){ return x != null; });
+  var mx = Math.max.apply(null, ok.concat(0)), mn = Math.min.apply(null, ok.concat(0));
+  if (mx === mn) mx = mn + 1;
+  var ew = Math.max.apply(null, ok.map(function(x){ return bcW(bcN(x), 1); }));
+  var fs = Math.max(F.mob ? 11 : 13.2, Math.min(F.mob ? 15 : 19, (F.slot-1.5)/ew));
+  var st = bcAxis(mn, mx, 4), lo = Math.floor(mn/st+1e-9)*st, head = fs*1.3*(1 + .75*(Math.ceil((ew*fs+1)/F.slot)-1));
+  var ih = F.H-F.PT-F.PB;
+  function Y(x){ return F.PT + head-fs + (ih-head+fs)*(mx-x)/(mx-lo); }
+  var o = [bcBands(F)], t = [], put = [];
+  for (var k = lo; k <= mx+1e-9; k += st)
+    o.push(bcTick(F, Y(k), (+k.toFixed(2)).toLocaleString(), Math.abs(k) < 1e-9 && lo < 0));
+  if (lo >= 0) o.push('<line class="zl" x1="'+F.PL+'" y1="'+Y(0).toFixed(1)+'" x2="'+(F.W-F.PR)+'" y2="'+Y(0).toFixed(1)+'"/>');
+  /* 숫자가 칸보다 넓으면 몇 칸 걸러 하나씩 먼저 놓고 사이 것을 그 위 줄에 올린다.
+     차례로 놓으면 매출이 느는 구간에서 계단처럼 세 줄, 네 줄로 쌓인다 */
+  var bw = Math.min(56, F.slot*.76), step = Math.max(1, Math.ceil((ew*fs+1)/F.slot)), ord = [];
+  for (var g = 0; g < step; g++) for (var j = F.n-1-g; j >= 0; j -= step) ord.push(j);
+  ord.forEach(function(k){
+    var x = v[k];
+    if (x == null) return;
+    var cx = F.X(k), y0 = Y(0), y = Y(x), last = k === F.n-1;
+    o.push('<rect class="b" data-m="'+(F.a+k)+'" x="'+(cx-bw/2).toFixed(1)+'" y="'+Math.min(y, y0).toFixed(1)
+      + '" width="'+bw.toFixed(1)+'" height="'+Math.max(1, Math.abs(y-y0)).toFixed(1)+'" fill="__C_BAR__"/>');
+    var tx = bcN(x), f = last ? Math.min(fs*1.18, F.mob ? 15 : 21) : fs, w = bcW(tx, f);
+    var px = Math.min(cx, F.W-w/2-1), py = x < 0 ? y+f+3 : y-6;
+    if (x >= 0) [k-1, k+1].forEach(function(j){      // 칸보다 넓은 숫자가 더 높은 옆 막대에 걸치면 그 위로
+      if (v[j] != null && Math.abs(F.X(j)-px) < (w+bw)/2-1.5 && Y(v[j]) < py+2 && Y(v[j]) > py-f*2.4) py = Y(v[j])-6;
+    });
+    for (var q = 0; q < 6; q++){          // 옆 숫자와 닿으면 한 줄 위로
+      var c = put.filter(function(p){ return Math.abs(p[0]-px) < (p[2]+w)/2+.5 && Math.abs(p[1]-py) < f*.86; })[0];
+      if (!c) break;
+      py = c[1] - f*.9;
+    }
+    put.push([px, py, w]);
+    t.push(bcText(px, py, tx, last ? '#FFCB05' : '#fff', f, F.a+k));
+  });
+  return bcSvg(F, o.concat(bcDates(F), t).join(''));
+}
+/* 몇 달만 유난히 크면(기저가 거의 0이던 달) 나머지가 납작해진다. 그럴 때만 축을
+   자르고, 넘친 점은 축 끝에 세모로 두고 숫자는 그대로 적는다. */
+function bcCap(ok, sg){
+  var a = ok.map(function(v){ return v*sg; }).sort(function(x, y){ return x-y; });
+  var mx = a[a.length-1], p = Math.max(40, a[Math.floor((a.length-1)*.88)]);
+  return mx > 150 && mx > p*2.6 ? p*1.5 : mx;
+}
+function bcLine(v, F, col){
+  var ok = v.filter(function(x){ return x != null; });
+  if (!ok.length) return bcSvg(F, bcBands(F)+bcDates(F));
+  var hi = Math.max(0, bcCap(ok, 1)), lo = -Math.max(0, bcCap(ok, -1));
+  if (hi-lo < 4) hi = lo+4;
+  var fs = F.mob ? 11.5 : (F.slot < 21 ? 14 : 17), pad = fs*1.75, ih = F.H-F.PT-F.PB;
+  var st = bcAxis(lo, hi, 4), y0 = F.PT-fs+pad, y1 = F.H-F.PB-pad;
+  function Y(x){ return y0 + (hi-Math.max(lo, Math.min(hi, x)))/(hi-lo)*(y1-y0); }
+  var o = [bcBands(F)], t = [], seg = [], P = [], L = [];
+  for (var k = Math.ceil(lo/st-1e-9)*st; k <= hi+1e-9; k += st)
+    o.push(bcTick(F, Y(k), Math.round(k*10)/10 === 0 ? '0' : (+k.toFixed(1)).toLocaleString(), Math.abs(k) < 1e-9));
+  function flush(){
+    if (seg.length > 1) o.push('<polyline points="'+seg.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+(F.mob ? 2.4 : 3.4)
+      + '" stroke-linejoin="round" stroke-linecap="round"/>');
+    seg = [];
+  }
+  var rad = F.mob ? 3 : (F.slot < 21 ? 4 : 5.2), lastK = -1;
+  v.forEach(function(x, k){
+    if (x == null){ flush(); return; }
+    var p = {x:F.X(k), y:Y(x), v:x, k:k, out:x > hi+1e-9 ? 1 : x < lo-1e-9 ? -1 : 0};
+    if (seg.length) L.push([P[P.length-1], p]);
+    seg.push(p.x.toFixed(1)+','+p.y.toFixed(1));
+    P.push(p); lastK = k;
+  });
+  flush();
+  P.forEach(function(p, i){
+    var m = F.a+p.k;
+    if (p.out) o.push('<polygon points="'+[[0,-9*p.out],[8,5*p.out],[-8,5*p.out]].map(function(d){
+      return (p.x+d[0]).toFixed(1)+','+(p.y+d[1]).toFixed(1); }).join(' ')+'" fill="'+col+'"/>');
+    else o.push('<circle data-m="'+m+'" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(p.k === lastK ? rad*1.25 : rad)
+      + '" fill="'+col+'" stroke="#161d25" stroke-width="1"/>');
+    var a = P[i-1] || p, b = P[i+1] || p;
+    p.up = p.y <= (a.y+b.y)/2;            // 봉우리는 위, 골은 아래
+    p.w = Math.abs(p.y-(a.y+b.y)/2) + (p.k === lastK ? 1e4 : 0);
+  });
+  /* 숫자 자리: 꺾인 점부터, 다른 숫자·점·선과 가장 덜 닿는 곳을 고른다. 하나도 빼지 않는다 */
+  var put = [];
+  function hit(x, y, w, f, q){            // 글씨 상자가 선분 q와 겹치는 길이 어림
+    var n = 0;
+    for (var g = 0; g <= 8; g++){
+      var px = q[0].x+(q[1].x-q[0].x)*g/8, py = q[0].y+(q[1].y-q[0].y)*g/8;
+      if (px > x-w/2 && px < x+w/2 && py > y-f*.8 && py < y+2) n++;
+    }
+    return n;
+  }
+  P.slice().sort(function(a, b){ return b.w-a.w; }).forEach(function(p){
+    var f = p.k === lastK ? fs*1.18 : fs, tx = bcP(p.v), w = bcW(tx, f), best = null;
+    for (var s = 0; s < 5; s++) [1,-1].forEach(function(d){
+      [0, .28, -.28, .5, -.5].forEach(function(dx){
+        var x = Math.max(w/2+2, Math.min(F.W-w/2-1, p.x+dx*w));
+        var y = d > 0 ? p.y-rad-5-s*f*.62 : p.y+rad+f*.86+3+s*f*.62;
+        if (y-f*.8 < 0 || y > F.H-F.PB-1) return;
+        var c = s*9 + Math.abs(dx)*14 + ((d > 0) === p.up ? 0 : 7);
+        put.forEach(function(q){
+          var ox = (q[2]+w)/2+2-Math.abs(q[0]-x), oy = (q[3]+f)/2*.84-Math.abs((q[1]-q[3]*.36)-(y-f*.36));
+          if (ox > 0 && oy > 0) c += 60+ox*oy;
+        });
+        P.forEach(function(q){
+          if (Math.abs(q.x-x) < w/2+rad && q.y > y-f*.8-rad && q.y < y+rad) c += 16;
+        });
+        L.forEach(function(q){ if (Math.abs((q[0].x+q[1].x)/2-x) < w+F.slot) c += hit(x, y, w, f, q)*2.2; });
+        if (!best || c < best[0]) best = [c, x, y];
+      });
+    });
+    if (!best) best = [0, p.x, Math.max(f, p.y-9)];
+    put.push([best[1], best[2], w, f]);
+    t.push(bcText(best[1], best[2], tx, col, f, F.a+p.k));
+  });
+  return bcSvg(F, o.concat(bcDates(F), t).join(''));
+}
+function bcCalc(s){
+  return {
+    yoy: s.map(function(v, i){ return _pct(v, i >= 12 ? s[i-12] : null); }),
+    qoq: s.map(function(v, i){ return _pct(wsum3(s, i), wsum3(s, i-3)); }),
+    mom: s.map(function(v, i){ return _pct(v, i >= 1 ? s[i-1] : null); })
+  };
+}
+function bcRender(){
+  var box = document.getElementById('mdBig'), s = SERIES[MD.code];
+  if (!box || !s) return;
+  if (!s.some(function(v){ return v != null; })){ box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
+  var bw = box.clientWidth || 1030, mob = window.innerWidth <= 600;
+  var W = Math.max(280, Math.round(bw - (mob ? 26 : 58))), r = bcRange(s, mob), U = bcUnit(s), D = bcCalc(s);
+  var nm = String(SMETA[MD.code].k).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function card(h, u, svg){
+    return '<div class="bccard"><div class="bch">'+h+' <span>(단위: '+u+')</span></div>'+svg
+      + '<div class="bcsrc">자료: 대만 거래소 공시</div></div>';
+  }
+  var h = card(nm+' 월매출', U.t, bcBars(s, bcFrame(W, mob ? 290 : 400, mob, r), U));
+  BCD.forEach(function(d){
+    if (!D[d[0]].some(function(v){ return v != null; })) return;   // 상장한 지 1년이 안 된 종목의 YoY 등
+    h += card(nm+' 월매출 '+d[2], '%', bcLine(D[d[0]].slice(r[0], r[1]+1), bcFrame(W, mob ? 250 : 330, mob, r), d[1]));
+  });
+  BC.m = null;
+  box.innerHTML = h + '<div class="bctip"></div>';
+}
+function bcAt(svg, e){
+  var b = svg.getBoundingClientRect(), k = Math.floor(((e.clientX-b.left)*svg.viewBox.baseVal.width/b.width - svg.dataset.l)/svg.dataset.s);
+  return Math.max(-1, Math.min(+svg.dataset.n, k));
+}
+function bcMark(m, svg){
+  var box = document.getElementById('mdBig'), tip = box.querySelector('.bctip');
+  if (m !== BC.m){
+    BC.m = m;
+    box.querySelectorAll('.on').forEach(function(x){ x.classList.remove('on'); });
+    if (m != null) box.querySelectorAll('[data-m="'+m+'"]').forEach(function(x){
+      x.classList.add('on');
+      if (x.tagName === 'text') x.parentNode.appendChild(x);      // 가리지 않게 맨 위로
+    });
+  }
+  if (!tip) return;
+  var s = SERIES[MD.code];
+  if (m == null || !svg || s[m] == null){ tip.classList.remove('on'); return; }
+  var c = svg.parentNode, x = +svg.dataset.l + (m - svg.dataset.a + .5)*svg.dataset.s, D = bcCalc(s);
+  if (tip.parentNode !== c) c.appendChild(tip);
+  tip.innerHTML = '<b>'+bcYm(m)+'</b><br><b style="color:#5B9BD5">'+_mn(s[m])+'</b> 백만 NTD'
+    + BCD.map(function(d){ var v = D[d[0]][m]; return v == null ? '' : '<br>'+d[2]+' <b style="color:'+d[1]+'">'+bcP(v)+'</b>'; }).join('');
+  tip.classList.add('on');
+  var k = svg.clientWidth/svg.viewBox.baseVal.width, left = svg.offsetLeft + x*k, tw = tip.offsetWidth;
+  tip.style.left = Math.max(4, left + tw + 34 > c.clientWidth ? left - tw - 24 : left + 24) + 'px';
+  tip.style.top = (svg.offsetTop + svg.clientHeight*.3) + 'px';
+}
+function wireBig(){
+  var box = document.getElementById('mdBig');
+  if (!box) return;
+  function paint(){
+    var d = BC.drag, a = Math.min(d.i0, d.i1), b = Math.max(d.i0, d.i1);
+    d.hl.setAttribute('class', 'sel' + (d.i1 < d.i0 ? ' back' : ''));
+    d.hl.setAttribute('x', +d.svg.dataset.l + a*d.svg.dataset.s);
+    d.hl.setAttribute('width', (b-a+1)*d.svg.dataset.s);
+  }
+  function idx(e){ return Math.max(0, Math.min(BC.drag.svg.dataset.n-1, bcAt(BC.drag.svg, e))); }
+  box.addEventListener('pointerdown', function(e){
+    var h = e.target.closest('.axhit');
+    if (!h) return;
+    var svg = h.ownerSVGElement, hl = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    hl.setAttribute('y', 0); hl.setAttribute('height', svg.viewBox.baseVal.height);
+    svg.insertBefore(hl, h);
+    BC.drag = {svg:svg, hl:hl, i0:0, i1:0};
+    BC.drag.i0 = BC.drag.i1 = idx(e);
+    try { h.setPointerCapture(e.pointerId); } catch(_){}
+    bcMark(null); paint();
+  });
+  function hover(e){
+    if (BC.drag){ if (e.type === 'pointermove'){ BC.drag.i1 = idx(e); paint(); } return; }
+    var svg = e.target.closest('.bccard svg');
+    if (!svg){ bcMark(null); return; }
+    var k = bcAt(svg, e);
+    bcMark(k < 0 || k >= +svg.dataset.n ? null : +svg.dataset.a + k, svg);
+  }
+  box.addEventListener('pointermove', hover);
+  box.addEventListener('pointerup', function(e){ if (!BC.drag) hover(e); });
+  box.addEventListener('pointerleave', function(){ if (!BC.drag) bcMark(null); });
+  function redraw(){
+    var m = document.querySelector('#mdBack .mdbox'), y = m.scrollTop;
+    bcRender(); m.scrollTop = y;
+  }
+  document.addEventListener('pointerup', function(){
+    var d = BC.drag;
+    if (!d) return;
+    BC.drag = null; d.hl.remove();
+    if (d.i1 === d.i0) return;                                    // 한 칸만 누른 것은 고르기가 아니다
+    if (d.i1 < d.i0) BC.rg = BC.hist.length ? BC.hist.pop() : 'full';
+    else { BC.hist.push(BC.rg); BC.rg = [+d.svg.dataset.a+d.i0, +d.svg.dataset.a+d.i1]; }
+    redraw();
+  });
+  document.addEventListener('pointercancel', function(){ if (BC.drag){ BC.drag.hl.remove(); BC.drag = null; } });
+  box.addEventListener('dblclick', function(e){
+    if (e.target.closest('.axhit')){ BC.hist = []; BC.rg = 'full'; redraw(); }
+  });
+  var w = window.innerWidth;
+  window.addEventListener('resize', function(){
+    if (window.innerWidth === w || document.getElementById('mdBack').hidden) return;
+    w = window.innerWidth; bcRender();
+  });
+}
 """
 
 MODAL_JS = """
@@ -2541,7 +2876,9 @@ function openModal(code, list){
           + '<td class="l ind">' + disc + '</td></tr>';
   });
   tb.innerHTML = html;
+  if (b.hidden) bcReset();          // 새로 열 때만 기간을 처음으로. 좌우로 넘길 땐 그대로
   b.hidden = false;
+  bcRender();
   b.querySelector('.mdscroll').scrollTop = 0;
   b.querySelector('.mdbox').scrollTop = 0;
   document.body.style.overflow = 'hidden';
@@ -2590,6 +2927,7 @@ function wireModal(){
   document.getElementById('mdPrev').addEventListener('click', function(){ mdStep(-1); });
   document.getElementById('mdNext').addEventListener('click', function(){ mdStep(1); });
   document.getElementById('mdCsv').addEventListener('click', mdCsv);
+  wireBig();
   document.addEventListener('keydown', function(e){
     if (b.hidden) return;
     if (e.key === 'Escape') closeModal();
@@ -3279,6 +3617,7 @@ YoY·MoM·누계YoY는 build 시점에 원본 절대금액에서 매번 재계�
 {meta["payload"]}
 {JS}
 {MODAL_JS.replace("__C_YOY__", LINE_COL).replace("__C_MOM__", MOM_COL).replace("__C_QOQ__", QOQ_COL).replace("__LBL_H__", str(LBL_H)).replace("__LBL_FS__", str(LBL_FS)).replace("__LBL_ZIG__", str(LBL_ZIG))}
+{BIG_JS.replace("__C_YOY__", LINE_COL).replace("__C_MOM__", MOM_COL).replace("__C_QOQ__", QOQ_COL).replace("__C_BAR__", BAR_FILL)}
 {GROUP_JS.replace("__C_YOY__", LINE_COL).replace("__C_MOM__", MOM_COL).replace("__C_QOQ__", QOQ_COL).replace("__C_BAR__", BAR_FILL)}
 wire('tAll'); wire('tPend');
 wire('tTL');

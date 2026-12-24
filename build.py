@@ -7,14 +7,14 @@ nothing derived is read from or written back to the database.
 Units: data.db stores 千元 (thousand NTD) exactly as published. The dashboard
 displays 백만 NTD, so values are divided by 1000 at render time and nowhere else.
 
-Sections, top to bottom:
-  1. 조기공시분     -- the month still being filed, kept out of every other number
-  2. 종목 표        -- sortable + searchable, BoM group tagged, numbers only
-  3. Top movers     -- YoY/MoM best and worst, small-revenue names excluded
-  4. 그룹 YoY 히트맵 -- BoM group x 24 months, like-for-like YoY
-  5. 변곡 점검      -- 역성장 / 시퀀셜 둔화 / 성장 지속
-  6. 종목 차트      -- one hand-drawn SVG per BoM stock, grouped by BoM layer
-  (렌더 순서는 render() 참조: 차트/히트맵/변곡/조기공시/타임라인/표/movers)
+Sections, top to bottom (순서는 render()의 secs):
+  발표 타임라인      -- 공시가 진행 중인 달에만 나온다
+  부품군별 매출      -- one hand-drawn SVG per BoM stock, grouped by BoM layer
+  부품군 히트맵      -- BoM group x 24 months, like-for-like YoY/MoM/QoQ
+  변곡 점검          -- 역성장 / 시퀀셜 둔화 / 성장 지속
+  조기공시           -- the month still being filed, kept out of every other number
+  종목 표            -- sortable + searchable, BoM group tagged, numbers only
+  많이 오르고 내린 종목 -- YoY/MoM best and worst, small-revenue names excluded
 
 Usage:
     python build.py
@@ -27,6 +27,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sqlite3
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -461,15 +462,15 @@ def mn(v_k) -> str:
 
 
 def pc(v) -> str:
-    """Signed percent. Near-zero prints unsigned so we never render '-0.0'."""
+    """Signed percent. 정수만 (사용자 지정). 0 근처는 부호 없이."""
     if v is None:
         return ""
     if abs(v) < FLAT_EPS:
-        return "0.0"
-    return f"{v:+,.1f}"
+        return "0"
+    return f"{v:+,.0f}"
 
 
-FLAT_EPS = 0.05     # |값| < 이 값이면 '변화 없음'으로 보고 회색
+FLAT_EPS = 0.5     # |값| < 이 값이면 '변화 없음'으로 보고 회색
 
 
 def cls(v) -> str:
@@ -479,6 +480,18 @@ def cls(v) -> str:
     if abs(v) < FLAT_EPS:
         return "flat"
     return "up" if v > 0 else "dn"
+
+
+def kym(ym: str) -> str:
+    """'2026-11' -> '2026년 11월'"""
+    return f"{ym[:4]}년 {int(ym[5:7])}월"
+
+
+def fold_notes(html: str) -> str:
+    """계산 기준 설명은 접어 둔다. 본문에는 숫자와 차트만 남긴다."""
+    return re.sub(r'<div class="(note[^"]*)"([^>]*)>(.*?)</div>',
+                  r'<details class="\1"\2><summary>계산 기준</summary><p>\3</p></details>',
+                  html, flags=re.S)
 
 
 def esc(s) -> str:
@@ -971,6 +984,7 @@ table.hm td.hc.part::after {{
 /* 단계 구분 행: 셀이 표 전체 폭이라 그대로 두면 라벨이 왼쪽으로 흘러 나간다.
    글자만 따로 왼쪽에 고정한다. */
 table.hm tr.stg td {{
+  text-align:left;
   background:#1a2129; color:var(--a1); font-size:17px; font-weight:700;
   padding:7px 12px; letter-spacing:1px;
 }}
@@ -1124,6 +1138,115 @@ table.itab tbody td {{ font-size:19px; }}
 .peak {{ color:var(--a1); font-weight:700; }}
 .hshort {{ color:var(--a3); font-weight:700; }}
 .hide {{ display:none !important; }}
+/* --- 2026-12-24 화면 다듬기: 머리·메뉴·네 칸 카드·각진 모서리 --------------- */
+html {{ scroll-behavior:smooth; }}
+body {{ padding:0 0 80px; }}
+.wrap {{ max-width:1792px; padding:0 56px; }}
+.top {{ display:flex; align-items:center; gap:26px; height:92px; }}
+.top h1 {{ display:flex; align-items:center; gap:13px; margin:0; font-size:29px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; }}
+.top h1 img {{ width:54px; height:54px; object-fit:contain; }}
+.top h1 em {{ font-style:normal; color:#FFB020; }}
+.find {{ flex:1; position:relative; min-width:0; }}
+.find input[type=search] {{ width:100%; height:60px; border:2px solid var(--a1); border-radius:0; background:#0a0d12; padding:0 22px; font-size:20px; }}
+.find input[type=search]:focus {{ outline:0; }}
+.find input::placeholder {{ color:var(--mute); }}
+#findList {{ position:absolute; left:0; right:0; top:100%; z-index:50; background:#0a0d12; border:2px solid var(--a1); border-top:0; font-size:19px; padding:0; }}
+#findList:not(:has(button)) {{ padding:14px 22px; }}
+#findList[hidden] {{ display:none; }}
+#findList button {{ display:flex; align-items:baseline; gap:14px; width:100%; padding:12px 22px; background:none; border:0; border-top:1px solid #1e2831; color:#fff; font:inherit; text-align:left; cursor:pointer; }}
+#findList button.on, #findList button:hover {{ background:#1b2732; }}
+#findList i {{ font-style:normal; font-weight:700; color:#8fb8dc; }}
+#findList b {{ font-weight:700; }}
+#findList span {{ margin-left:auto; font-size:17px; color:#c3ced7; }}
+.menu {{ position:sticky; top:0; z-index:20; display:flex; gap:34px; background:var(--bg); border-top:1px solid #2d3a45; border-bottom:1px solid #2d3a45; margin:0 -56px; padding:0 56px; }}
+.menu a {{ display:flex; align-items:center; height:58px; font-size:18px; font-weight:600; color:#c3ced7; text-decoration:none; white-space:nowrap; }}
+.menu a:hover {{ color:#fff; }}
+.menu a.on {{ color:var(--a1); font-weight:800; box-shadow:inset 0 -3px 0 var(--a1); }}
+.sec {{ scroll-margin-top:36px; padding-top:44px; }}
+h2 {{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:0 0 18px; padding:0; border:0; font-size:38px; font-weight:800; letter-spacing:-.035em; line-height:1.15; }}
+h2 .meta {{ font-size:18px; font-weight:400; color:#c3ced7; letter-spacing:-.01em; padding-top:9px; }}
+.sg, .tabs {{ display:inline-flex; border:1px solid #3a4a57; margin:0; }}
+.sg {{ margin-left:auto; }}
+.sgs {{ margin-left:auto; display:flex; flex-wrap:wrap; gap:10px; }}
+.sg .lgk, .tab, .pertabs .tab {{ height:46px; padding:0 20px; display:flex; align-items:center; gap:10px; border:0; border-right:1px solid #3a4a57; border-radius:0 !important; background:none; font-size:17.5px; font-weight:600; letter-spacing:-.01em; line-height:1; color:#c3ced7; }}
+.sg .lgk:last-child, .tab:last-child {{ border-right:0; }}
+.sg .lgk i {{ width:18px; height:4px; border-radius:0; }}
+.sg .lgk:has(input:not(:checked)) {{ opacity:1; }}
+.sg .lgk:has(input:not(:checked)) i {{ opacity:.35; }}
+.sg .lgk:has(input:checked), .tab.on, .pertabs .tab.on {{ background:#22303c; color:#fff; font-weight:800; box-shadow:inset 0 -3px 0 var(--a1); }}
+.ggrid {{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:30px 12px; }}
+.gs {{ min-width:0; grid-column:span 4; }}
+.gs.k1 {{ grid-column:span 1; }} .gs.k2 {{ grid-column:span 2; }} .gs.k3 {{ grid-column:span 3; }}
+.gs .grid3 {{ gap:12px; margin:0; grid-template-columns:repeat(4,minmax(0,1fr)); }}
+.gs.k1 .grid3 {{ grid-template-columns:minmax(0,1fr); }}
+.gs.k2 .grid3 {{ grid-template-columns:repeat(2,minmax(0,1fr)); }}
+.gs.k3 .grid3 {{ grid-template-columns:repeat(3,minmax(0,1fr)); }}
+.ghd {{ margin:0 0 10px; padding:0; border:0; background:none; font-size:24px; letter-spacing:-.02em; gap:4px 12px; }}
+.ghd .gn {{ font-size:17px; color:#c3ced7; letter-spacing:-.01em; }}
+.cbox {{ border:0; border-radius:0; background:#18212a; padding:16px 18px; transition:background .12s; }}
+.cbox:hover {{ transform:none; background:#1e2a35; }}
+.chd {{ margin:0 0 8px; font-size:21px; }}
+.chd .code {{ font-size:17px; }} .chd .en {{ display:none; }} .nm {{ border:0; cursor:inherit; }}
+.cbiz {{ border:0; padding:0; margin:12px 0 0; font-size:16.5px; }}
+.ihd {{ font-size:24px; letter-spacing:-.02em; margin:30px 0 10px; }}
+.ihd .gn {{ color:#fff; }} .ihd .inote {{ color:#c3ced7; }}
+.bom {{ color:#fff; font-weight:600; }}
+.movers {{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }}
+.mv {{ border:0; border-radius:0; background:#18212a; padding:6px 0 4px; }}
+.mv h3 {{ font-size:22px; }} .mv h3 .tag, .mv .en {{ display:none; }}
+.mv thead th, .mv tbody td {{ padding-left:10px; padding-right:10px; }}
+.mv thead th {{ background:none; }} .mv tbody tr {{ background:none !important; }}
+.mv td:nth-child(2) {{ white-space:normal; }}
+.mv tr > :first-child {{ padding-left:16px; }} .mv tr > :last-child {{ padding-right:16px; }}
+.tools, .tlhead, .card, .none, details.unf, .scroll, .hscroll, select, input[type=search], .mdbox, .gmbox, .mdnav, .mdcsv, .mdx, .bctip, .mdtags span, .gmstage, .gmcs, svg.ch, svg.gc, .fab {{ border-radius:0; }}
+.tools {{ background:none; border:0; padding:0; }}
+.note {{ background:none; border:0; border-radius:0; padding:0; margin:12px 0 0; font-size:17px; color:#c3ced7; }}
+.note summary {{ display:inline-block; cursor:pointer; font-weight:600; color:var(--mute); }}
+.note summary:hover {{ color:#fff; }}
+.note p {{ margin:8px 0 0; max-width:1100px; }}
+.note[hidden] {{ display:none; }}
+table.hm tbody th.hl::after {{ content:none; }}
+@media (max-width:1300px) {{
+  .wrap {{ padding:0 28px; }} .menu {{ margin:0 -28px; padding:0 28px; }}
+  .ggrid, .gs .grid3 {{ grid-template-columns:repeat(2,minmax(0,1fr)); }}
+  .gs, .gs.k3 {{ grid-column:span 2; }} .gs.k3 .grid3 {{ grid-template-columns:repeat(2,minmax(0,1fr)); }}
+  .movers {{ grid-template-columns:repeat(2,minmax(0,1fr)); }}
+  .scroll thead th, .scroll tbody td {{ padding:11px 9px; font-size:17px; }}
+  table.itab :is(th,td):is(:nth-child(8),:nth-child(9)) {{ display:none; }}
+  #tAll :is(th,td):is(:nth-child(3),:nth-child(5),:nth-child(6),:nth-child(10),:nth-child(13)) {{ display:none; }}
+  #tTL :is(th,td):nth-child(5) {{ display:none; }}
+  #tPend :is(th,td):nth-child(9) {{ display:none; }}
+}}
+@media (max-width:760px) {{
+  .wrap {{ padding:0 14px; }}
+  .top {{ height:auto; flex-wrap:wrap; gap:10px; padding:14px 0; }}
+  .top h1 {{ font-size:23px; }} .top h1 img {{ width:42px; height:42px; }}
+  .find {{ flex:1 1 100%; }} .find input[type=search] {{ height:52px; font-size:17px; padding:0 14px; }}
+  #findList button {{ padding:11px 14px; }} #findList span {{ font-size:15px; }}
+  .menu {{ position:static; flex-wrap:wrap; gap:0 18px; margin:0 -14px; padding:0 14px; }}
+  .menu a {{ height:44px; font-size:16px; }}
+  .sec {{ padding-top:30px; scroll-margin-top:0; }}
+  h2 {{ font-size:27px; }} h2 .meta {{ font-size:15.5px; padding:0; flex-basis:100%; }}
+  .sg, .sgs {{ margin-left:0; }}
+  .sg .lgk, .tab, .pertabs .tab {{ height:42px; padding:0 13px; font-size:16px; }}
+  .ggrid, .gs .grid3, .gs.k2 .grid3, .gs.k3 .grid3, .movers {{ grid-template-columns:minmax(0,1fr); }}
+  .gs, .gs.k1, .gs.k2, .gs.k3 {{ grid-column:auto; }}
+  .ghd {{ font-size:21px; }}
+  /* 옆으로 밀지 않아도 되게 핵심 칸만 남긴다. 나머지는 종목을 누르면 나온다 */
+  .scroll thead th {{ padding:10px 5px; font-size:14.5px; }}
+  .scroll tbody td {{ padding:10px 5px; font-size:16px; }}
+  .scroll thead th .ar {{ display:none; }}
+  .scroll td .en {{ display:none; }}
+  .scroll tbody td.l:not(.code) {{ white-space:normal; }}
+  table.itab :is(th,td):is(:nth-child(3),:nth-child(7),:nth-child(8),:nth-child(9)) {{ display:none; }}
+  #tAll :is(th,td):is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(n+10)) {{ display:none; }}
+  #tPend :is(th,td):is(:nth-child(3),:nth-child(4),:nth-child(8),:nth-child(9)) {{ display:none; }}
+  #tTL :is(th,td):is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(7),:nth-child(9)) {{ display:none; }}
+  #tTL td.tlts {{ font-size:14.5px; }}
+  #tTLU :is(th,td):is(:nth-child(3),:nth-child(4)) {{ display:none; }}
+  table.hm th.hl {{ min-width:128px; max-width:128px; font-size:16px; padding:8px 8px; }}
+  table.hm .hsub {{ font-size:12.5px; }}
+}}
 footer {{ margin-top:60px; color:var(--mute); font-size:17px; border-top:1px solid var(--line); padding-top:18px; }}
 """
 
@@ -1210,6 +1333,68 @@ function wireFilters(cfg){
   });
   run();
 }
+// 맨 위 검색: 이름(한글·영문·한자)이나 코드로 찾아 종목 창을 연다
+function wireFind(){
+  var q = document.getElementById('find'), box = document.getElementById('findList');
+  if (!q) return;
+  var all = Object.keys(SMETA).map(function(c, i){
+    var m = SMETA[c];
+    return {c:c, m:m, i:i, s:(c + ' ' + m.k + ' ' + m.e + ' ' + m.z).toLowerCase()};
+  });
+  var hits = [], at = 0;
+  function close(){ box.hidden = true; }
+  function pick(i){ if (!hits[i]) return; var c = hits[i].c; close(); q.blur(); openModal(c, [c]); }
+  function draw(){
+    var t = q.value.trim().toLowerCase();
+    if (!t){ hits = []; close(); return; }
+    function rank(x){                       // 코드가 맞는 것, 낱말 첫머리가 맞는 것, 나머지. 같은 순위면 매출 큰 순
+      if (x.c.indexOf(t) === 0) return 0;
+      var i = x.s.indexOf(t);
+      while (i > 0 && !/[ (·\\-]/.test(x.s.charAt(i - 1))) i = x.s.indexOf(t, i + 1);
+      return i >= 0 ? 1 : 2;
+    }
+    hits = all.filter(function(x){ return x.s.indexOf(t) >= 0; })
+      .sort(function(a, b){ return rank(a) - rank(b) || a.i - b.i; }).slice(0, 8);
+    at = 0; box.textContent = '';
+    if (!hits.length) box.textContent = '없는 종목';
+    hits.forEach(function(x, i){
+      var b = document.createElement('button');
+      b.type = 'button'; if (!i) b.className = 'on';
+      [['i', x.c], ['b', x.m.k], ['span', x.m.g || x.m.i]].forEach(function(p){
+        var e = document.createElement(p[0]); e.textContent = p[1]; b.appendChild(e);
+      });
+      b.addEventListener('mousedown', function(e){ e.preventDefault(); });
+      b.addEventListener('click', function(){ pick(i); });
+      box.appendChild(b);
+    });
+    box.hidden = false;
+  }
+  q.addEventListener('input', draw);
+  q.addEventListener('focus', draw);
+  q.addEventListener('blur', close);
+  q.addEventListener('keydown', function(e){
+    if (e.isComposing) return;
+    if (e.key === 'Enter') pick(at);
+    else if (e.key === 'Escape') close();
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length){
+      e.preventDefault();
+      at = (at + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length;
+      Array.prototype.forEach.call(box.children, function(b, i){ b.classList.toggle('on', i === at); });
+    }
+  });
+}
+// 지금 보고 있는 곳의 메뉴에 밑줄
+function wireMenu(){
+  var a = Array.prototype.slice.call(document.querySelectorAll('#menu a'));
+  var s = a.map(function(x){ return document.getElementById(x.getAttribute('href').slice(1)); });
+  function run(){
+    var k = 0;
+    s.forEach(function(x, i){ if (x.getBoundingClientRect().top < innerHeight * .35) k = i; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) k = s.length - 1;
+    a.forEach(function(x, i){ x.classList.toggle('on', i === k); });
+  }
+  addEventListener('scroll', run, {passive:true}); run();
+}
 // mark a column as the active sort without reordering (rows arrive pre-sorted)
 function markSorted(tblId, idx, dir){
   var t = document.getElementById(tblId);
@@ -1227,30 +1412,21 @@ def th(label, cls_="", hint=""):
 
 def render_pending(pending, prows, ref_ym, it_total, n=1, rows=None):
     if not pending:
-        return (f'<h2><span class="n">{n}</span>조기공시분</h2>'
-                '<div class="note">현재 진행 중인 공시월이 없습니다. '
-                f'최신 완결월 {esc(ref_ym)} 기준입니다.</div>')
+        return ""                    # 진행 중인 달이 없으면 자리를 차지하지 않는다
     ym, all_n = pending[0]
     filed = len(prows)
     dl, rolled = filing_deadline(ym)
-    parts = [f'<h2><span class="n">{n}</span>조기공시분 &mdash; {esc(ym)} '
-             f'<span class="meta">IT {filed} / {it_total} 발표 '
-             f'({filed / it_total * 100:.1f}%) · 마감 {dl[5:7]}/{dl[8:]}</span></h2>',
+    parts = [f'<h2>조기공시 '
+             f'<span class="meta">{kym(ym)} · IT {filed} / {it_total} 발표 '
+             f'({filed / it_total * 100:.0f}%) · 마감 {int(dl[5:7])}월 {int(dl[8:])}일</span></h2>',
              '<div class="note">이 달은 아직 신고 기간입니다. 대만 규정은 익월 10일까지이고 '
              f'주말이면 순연되어 이번 마감은 <b>{esc(dl)}</b>'
              + ('(10일이 주말이라 순연)' if rolled else '')
              + ' 입니다 &mdash; <b>대만 공휴일 순연은 미반영</b>입니다.'
-             f'<br>종목 차트(섹션 2)는 이 달을 낸 회사에 한해 마지막 칸에 '
+             f'<br>종목 차트는 이 달을 낸 회사에 한해 마지막 칸에 '
              '옅은 막대로 함께 그립니다. <b>그 외 모든 섹션은 완결월 '
              f'{esc(ref_ym)} 기준</b>이며 이 수치가 섞이지 않습니다.</div>',
-             '<div class="cards">',
-             f'<div class="card"><div class="k">IT 발표 종목</div>'
-             f'<div class="v">{filed}<span style="font-size:20px;color:var(--mute)"> / {it_total}</span></div></div>',
-             f'<div class="card"><div class="k">전체 시장 발표</div>'
-             f'<div class="v">{all_n}</div></div>',
-             f'<div class="card"><div class="k">IT 공시율</div>'
-             f'<div class="v">{filed / it_total * 100:.1f}%</div></div>',
-             '</div>']
+             ]
     if prows:
         parts.append('<div class="scroll"><table id="tPend"><thead><tr>')
         parts.append(th("코드", "l pin") + th("종목명", "l") + th("업종", "l")
@@ -1336,7 +1512,7 @@ def render_timeline(rows, pend, ref_ym, mc=None, sec=1):
         dtxt, dcls = f"마감 {-days_left}일 지남", "warn"
 
     parts = [
-        f'<h2><span class="n">{sec}</span>발표 타임라인 &mdash; {esc(ym)}</h2>',
+        f'<h2>발표 타임라인 <span class="meta">{kym(ym)}</span></h2>',
         '<div class="tlhead">'
         f'<div class="tlbig"><b id="tlNFiled">{len(filed)}</b><span>발표</span></div>'
         f'<div class="tlbig dim"><b id="tlNUnfiled">{len(unfiled)}</b>'
@@ -1448,16 +1624,16 @@ def render_table(rows, ref_ym, n=2, clickable=False, pend=None, mc=None):
     boms = [g for g in bom_groups.GROUPS if any(r["bom_group"] == g for r in rows)]
     n_bom = sum(1 for r in rows if r["bom_group"])
 
-    parts = [f'<h2><span class="n">{n}</span>종목 표 &mdash; {esc(ref_ym)}</h2>',
+    parts = [f'<h2>종목 표 <span class="meta">{kym(ref_ym)} · 단위: mil NTD</span></h2>',
              '<div class="tools">'
              '<input type="search" id="q" '
-             'placeholder="한글·영문·한자·코드 검색 &mdash; 파이슨 / Phison / 群聯 / 8299" '
+             'placeholder="표에서 찾기" '
              'autocomplete="off">'
              f'<select id="fInd">{opts(inds, "전체 섹터")}</select>'
              f'<select id="fMkt">{opts(mkts, "전체 시장")}</select>'
              f'<select id="fBom">{opts(boms, "전체 부품군")}</select>'
              '<label class="chk"><input type="checkbox" id="fSmall" checked>'
-             f'{floor // 1000:,}백만 미만 숨기기</label>'
+             f'{floor // 1000:,} mil NTD 미만 숨기기</label>'
              '<label class="chk"><input type="checkbox" id="fBomOnly">'
              f'부품군 종목만 ({n_bom})</label>'
              + ('<label class="chk"><input type="checkbox" id="fUnfiled">'
@@ -1570,15 +1746,9 @@ def render_movers(rows, ref_ym, sec=3):
         out.append("</tbody></table></div>")
         return "".join(out)
 
-    excluded = len(rows) - len(pool)
-    lo = min((r["rev_now"] for r in pool), default=0)
     return "\n".join([
-        f'<h2><span class="n">{sec}</span>Top movers &mdash; {esc(ref_ym)}</h2>',
-        f'<div class="note">당월매출 <b>{floor / 1000:,.0f}백만 NTD</b> 미만 '
-        f'<b>{excluded}종목</b>은 제외했습니다. 분모가 작으면 %가 요동쳐 순위가 '
-        f'무의미해집니다. 대상 <b>{len(pool)}종목</b>, 최소 매출 '
-        f'<b>{mn(lo)}백만 NTD</b>. '
-        f'&mdash; 기준선은 groups.py의 <code>MIN_REV_FOR_MOVERS_K</code>에서 조정합니다.</div>',
+        f'<h2>많이 오르고 내린 종목 <span class="meta">{kym(ref_ym)} · 월매출 '
+        f'{floor / 1000:,.0f} mil NTD 이상 {len(pool)}종목</span></h2>',
         '<div class="movers">',
         panel("YoY 상위", f"상위 {groups.MOVERS_N}", "yoy", True),
         panel("YoY 하위", f"하위 {groups.MOVERS_N}", "yoy", False),
@@ -1868,9 +2038,10 @@ def render_charts(rows, ref_ym: str, n_months: int, stats: dict | None = None,
         # scale goes in the label itself: a group totalling 2,500 has one stock
         # swinging its aggregate around, and the reader should see that up front
         gsum = sum(by_code[c]["rev_now"] or 0 for c in present)
-        body.append(f'<h3 class="ghd">{esc(gname)}'
-                    f'<span class="gn">({len(present)}종목 · 합계 {mn(gsum)} '
-                    f'백만 NTD)</span></h3>')
+        # 종목이 1~3개뿐인 부품군은 한 줄에 나란히 놓여 빈 자리가 남지 않는다
+        body.append(f'<section class="gs k{min(4, len(present))}">'
+                    f'<h3 class="ghd">{esc(gname)}'
+                    f'<span class="gn">{len(present)}종목 · {mn(gsum)} mil NTD</span></h3>')
         body.append('<div class="grid3">')
         for c in present:
             rec = by_code[c]
@@ -1891,7 +2062,7 @@ def render_charts(rows, ref_ym: str, n_months: int, stats: dict | None = None,
                 f'{chart_svg(rec, axis, skip, pend_ym)}'
                 f'<div class="cbiz">{esc(rec["biz"])}</div>'
                 f'</figure>')
-        body.append('</div>')
+        body.append('</div></section>')
 
     if stats is not None:
         stats["chart_points"] = len(rendered) * len(base_axis) + n_pend_filed
@@ -1923,31 +2094,28 @@ def render_charts(rows, ref_ym: str, n_months: int, stats: dict | None = None,
               '아래 오른쪽 끝 날짜가 그 달입니다. '
               '<b>다른 섹션은 전부 완결월 기준</b>이라 이 섹션만 다릅니다.'
               if pend_ym else "")
-           + '<br><br><b>클릭</b> 하면 전체 이력 월별 상세표가 열립니다 '
-           '(← → 로 같은 부품군 내 이동, ESC로 닫기).')
+           )
     if missing:
         tip += (f'<br><br>부품군에 등록됐으나 {esc(ref_ym)} 데이터가 없는 코드: '
                 f'<b>{esc(", ".join(missing))}</b>')
 
-    head = [f'<h2><span class="n">{sec}</span>AI서버 부품군별 종목 차트 '
-            f'<span class="meta">{len(bom_groups.GROUPS)}개 부품군 · {len(rendered)}종목 · '
-            f'{n_months}개월'
-            + (f' + {esc(pend_ym[2:4])}/{esc(pend_ym[5:7])} 발표분 '
-               f'{n_pend_filed}종목' if pend_ym else "")
-            + '</span>'
-            f'<span class="info" tabindex="0">&#9432;<span class="tip">{tip}</span></span>'
-            f'</h2>',
-            # MoM은 계절성이 커서 평소엔 꺼둔다. 필요할 때만 켠다.
-            # 범례는 차트 밖 가운데 한 줄 (사용자 지정 2026-12-22). 누르면 선이 꺼지고 켜진다.
-            '<div class="lgout">'
-            f'<label class="lgk"><input type="checkbox" id="tgYoy" checked>'
+    mon = kym(ref_ym) + (f" · {int(pend_ym[5:7])}월 발표 {n_pend_filed}종목" if pend_ym else "")
+    head = ['<h2>AI서버 부품군별 매출 '
+            f'<span class="meta">{mon} · {len(bom_groups.GROUPS)}개 부품군 · '
+            f'{len(rendered)}종목</span>'
+            # MoM은 계절성이 커서 평소엔 꺼둔다. 누르면 선이 꺼지고 켜진다.
+            '<span class="sg">'
+            '<label class="lgk"><input type="checkbox" id="tgYoy" checked>'
             f'<i style="background:{LINE_COL}"></i>YoY</label>'
-            f'<label class="lgk"><input type="checkbox" id="tgQoq" checked>'
+            '<label class="lgk"><input type="checkbox" id="tgQoq" checked>'
             f'<i style="background:{QOQ_COL}"></i>QoQ</label>'
-            f'<label class="lgk"><input type="checkbox" id="tgMom">'
+            '<label class="lgk"><input type="checkbox" id="tgMom">'
             f'<i style="background:{MOM_COL}"></i>MoM</label>'
             '<label class="lgk"><input type="checkbox" id="numToggle">숫자 표시</label>'
-            '</div>']
+            '</span></h2>',
+            '<div class="ggrid">']
+    body.append('</div>')
+    body.append(f'<div class="note fn">{tip}</div>')
     return "\n".join(head + body)
 
 
@@ -2148,15 +2316,13 @@ def render_heatmap(rows, ref_ym: str, n_months: int, sec=2, default_n: int = 24,
     n_cols = len(axis)
     default_n = min(default_n, n_cols)
 
-    common = ('· <b>부품군 이름을 누르면</b> 그 부품군의 매출·증감률 추이와 '
-              '소속 종목이 열립니다 (← → 로 이웃 부품군 이동)'
-              + (f'<br>· <b>맨 오른쪽 {esc(pend_ym[2:4])}/{esc(pend_ym[5:7])}은 '
+    common = ((f'· <b>맨 오른쪽 {esc(pend_ym[2:4])}/{esc(pend_ym[5:7])}은 '
                  '아직 신고 기간인 달</b>입니다. 그 달을 낸 종목만 합산되므로 '
                  '거의 모든 칸에 일부합산 점(·)이 붙고, 마감이 다가올수록 값이 '
                  '움직입니다. <b>완결월은 여전히 '
                  f'{esc(ref_ym[2:4])}/{esc(ref_ym[5:7])}</b>이고 행 라벨의 '
-                 '합계도 그 달 기준입니다' if pend_ym else "")
-              + '<br>· 부품군 합계는 모자 이중계상 제거 기준입니다'
+                 '합계도 그 달 기준입니다<br>' if pend_ym else "")
+              + '· 부품군 합계는 모자 이중계상 제거 기준입니다'
               '<br>· 일부만 합산된 셀은 하단에 작은 점(·)이 붙습니다'
               f'<br>· 합계 {SMALL_GROUP_K // 1000:,} 백만 미만 부품군'
               '(행 라벨이 어두운 행)은 한두 종목이 전체를 좌우합니다')
@@ -2206,18 +2372,18 @@ def render_heatmap(rows, ref_ym: str, n_months: int, sec=2, default_n: int = 24,
         return f'<button class="tab per{on}" data-p="{n}">{label}</button>'
 
     return "\n".join([
-        f'<h2><span class="n">{sec}</span>부품군 히트맵 '
+        f'<h2>부품군 히트맵 '
         f'<span class="meta" id="hmMeta" '
         f'data-base="{len(bom_groups.GROUPS)}개 부품군">'
         f'{len(bom_groups.GROUPS)}개 부품군</span>'
-        '<span class="tabs hmtabs">'
+        '<span class="sgs"><span class="tabs hmtabs">'
         '<button class="tab on" data-pane="yoy">YoY</button>'
         '<button class="tab" data-pane="mom">MoM</button>'
         '<button class="tab" data-pane="qoq">QoQ</button>'
         '</span>'
         '<span class="tabs pertabs">'
         + per(12, "12개월") + per(24, "24개월") + per(0, "전체")
-        + '</span></h2>',
+        + '</span></span></h2>',
         f'<div class="hmpane" data-pane="yoy">'
         f'{heat_table(by_code, axis, ref_ym, 12, HEAT_CLIP, hide_first=cut, pend_ym=pend_ym)}</div>',
         f'<div class="hmpane" data-pane="mom" hidden>'
@@ -2278,12 +2444,12 @@ def render_inflection(rows, ref_ym: str, sec=5):
     q_to = f"{shift_ym(ref_ym, -5)}~{shift_ym(ref_ym, -3)}"
     short = [x for x in items if x["months"] < 36]
 
-    parts = [f'<h2><span class="n">{sec}</span>변곡 점검 '
+    parts = [f'<h2>변곡 점검 '
              f'<span class="meta">부품군 {len(items)}종목 · 3M합 QoQ = '
              f'{q_from} ÷ {q_to}</span></h2>']
 
-    def block(icon, title, sel, note=""):
-        out = [f'<h3 class="ihd">{icon} {esc(title)} '
+    def block(title, sel, note=""):
+        out = [f'<h3 class="ihd">{esc(title)} '
                f'<span class="gn">{len(sel)}종목</span>'
                + (f'<span class="inote">{esc(note)}</span>' if note else "")
                + '</h3>']
@@ -2315,23 +2481,23 @@ def render_inflection(rows, ref_ym: str, sec=5):
         out.append("</tbody></table></div>")
         return "".join(out)
 
-    parts.append(block("🔴", "역성장", down, "YoY 마이너스 · YoY 낮은 순"))
-    parts.append(block("🟡", "시퀀셜 둔화", slow,
-                       "YoY는 플러스인데 3M합 QoQ 마이너스 · QoQ 낮은 순"))
-    parts.append(block("🟢", "성장 지속", grow, "YoY·QoQ 모두 플러스 중 QoQ 상위 5"))
+    parts.append(block("역성장", down, "YoY 마이너스"))
+    parts.append(block("시퀀셜 둔화", slow,
+                       "YoY 플러스, 3개월 합 QoQ 마이너스"))
+    parts.append(block("성장 지속", grow, "YoY·QoQ 모두 플러스, QoQ 상위 5"))
 
     parts.append(
         '<div class="note fn">'
         '· <b>3M합 QoQ는 계절성을 보정하지 않습니다.</b> 1~3월에는 춘절 연휴가 '
         '포함되므로 4~6월÷1~3월은 구조적으로 높게 나오고, 반대 분기는 낮게 나옵니다. '
-        f'현재 기준월({esc(ref_ym)})에서는 <b>🟡 시퀀셜 둔화가 특히 강한 신호</b>입니다 '
+        f'현재 기준월({esc(ref_ym)})에서는 <b>시퀀셜 둔화가 특히 강한 신호</b>입니다 '
         '&mdash; 계절적으로 유리한 국면인데도 3개월 합이 줄었다는 뜻입니다'
         '<br>· 절대추세는 전체 이력(최대 48개월) 최대값 대비 위치입니다. '
         + (f'이력이 36개월 미만인 <b>{len(short)}종목</b>'
            f'({", ".join(f"{x['code']} {x['name_kr']} {x['months']}개월" for x in short)})'
            '은 "사상최대"라도 비교 구간이 짧아 신호가 약합니다'
            if short else "이력이 짧은 종목은 없습니다")
-        + '<br>· 세 분류는 상호배타적입니다. 🔴는 YoY 기준, 🟡·🟢는 YoY 플러스 안에서 '
+        + '<br>· 세 분류는 상호배타적입니다. 역성장은 YoY 기준, 나머지 둘은 YoY 플러스 안에서 '
         'QoQ 부호로 갈립니다'
         '</div>')
     return "\n".join(parts)
@@ -2810,7 +2976,7 @@ function _pct(a,b){ if(a==null||b==null||b<=0) return null; return (a/b-1)*100; 
 function _mn(v){ if(v==null) return ''; if(v===0) return '0';
   if(Math.abs(v)<500) return v>0?'<1':'>-1'; return Math.round(v/1000).toLocaleString(); }
 function _pc(v){ if(v==null) return ''; if(Math.abs(v)<0.05) return '0.0';
-  return (v>0?'+':'') + v.toFixed(1); }
+  v = Math.round(v); return (v>0?'+':'') + v.toLocaleString(); }
 function _cls(v){ if(v==null) return 'na'; if(Math.abs(v)<0.05) return 'flat';
   return v>0?'up':'dn'; }
 function _ym(i){
@@ -3544,34 +3710,32 @@ function wireGroupModal(){
 
 def render(rows, prows, ref_ym, pending, stats, meta) -> str:
     it_total = len(rows)
-    tot_rev = sum(r["rev_now"] for r in rows if r["rev_now"] is not None)
-    with_yoy = sum(1 for r in rows if r["yoy"] is not None)
     built = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
 
-    n_bom = len(bom_groups.all_codes())
-    head = "\n".join([
-        f'<div class="topline">AI서버 부품군 <b>{n_bom}종목</b> · '
-        f'<b>{len(bom_groups.GROUPS)}그룹</b> · 기준월 <b>{esc(ref_ym)}</b> · '
-        f'갱신 {esc(built)} KST</div>',
-        '<h1 class="brandh">'
-        + (f'<img class="brand-mark" src="{LOGO_DATA_URI}" alt="">' if LOGO_DATA_URI else '')
-        + '<span>Taiwan <span class="brand-accent">Samurai</span> <span class="brand-by">by CB</span>'
-        + '<span class="brand-sub">대만 IT 월매출</span></span></h1>',
-        f'<p class="sub">기준월 <b style="color:var(--a1)">{esc(ref_ym)}</b> '
-        f'&nbsp;·&nbsp; {it_total}개 종목 &nbsp;·&nbsp; 금액 단위 <b>백만 NTD</b></p>',
-        '<div class="cards">',
-        # honest label: consolidated filings mean a parent's revenue already
-        # contains its listed subsidiaries', and we cannot know every such pair
-        f'<div class="card"><div class="k">IT 합계 매출 '
-        f'<span style="font-size:15px">(단순합·모자 이중계상 포함)</span></div>'
-        f'<div class="v">{mn(tot_rev)}</div></div>',
-        f'<div class="card"><div class="k">종목수</div><div class="v">{it_total}</div></div>',
-        f'<div class="card"><div class="k">YoY 산출 가능</div><div class="v">{with_yoy}</div></div>',
-        f'<div class="card"><div class="k">데이터 범위</div>'
-        f'<div class="v sm">{esc(meta["lo"])} ~ {esc(ref_ym)}</div></div>',
-        f'<div class="card"><div class="k">자료 생성일</div>'
-        f'<div class="v sm">{esc(meta["pub"])}</div></div>',
-        '</div>',
+    secs = [
+        ("발표 타임라인", render_timeline(rows, meta["pend"], ref_ym, meta["mc"])),
+        ("부품군별 매출", render_charts(rows, ref_ym, meta["n_months"], stats,
+                                   pend=meta["pend"])),
+        ("부품군 히트맵", render_heatmap(rows, ref_ym, meta["heat_months"],
+                                    default_n=meta["heat_default"], pend=meta["pend"])),
+        ("변곡 점검", render_inflection(rows, ref_ym)),
+        ("조기공시", render_pending(pending, prows, ref_ym, it_total, rows=rows)),
+        ("종목 표", render_table(rows, ref_ym, clickable=meta["table_clickable"],
+                              pend=meta["pend"], mc=meta["mc"])),
+        ("많이 오르고 내린 종목", render_movers(rows, ref_ym)),
+    ]
+    secs = [(t, h) for t, h in secs if h]
+    nav = "".join(f'<a href="#s{i}">{t}</a>' for i, (t, _) in enumerate(secs))
+    body = "\n".join(f'<section class="sec" id="s{i}">{fold_notes(h)}</section>'
+                     for i, (_, h) in enumerate(secs))
+    head = "".join([
+        '<header class="top"><h1>',
+        f'<img src="{LOGO_DATA_URI}" alt="">' if LOGO_DATA_URI else "",
+        '<span>Taiwan <em>Samurai</em></span></h1>',
+        '<div class="find"><input type="search" id="find" placeholder="종목 검색" '
+        'aria-label="종목 검색" autocomplete="off" spellcheck="false">'
+        '<div id="findList" hidden></div></div></header>',
+        f'<nav class="menu" id="menu">{nav}</nav>',
     ])
 
     return f"""<!DOCTYPE html>
@@ -3594,25 +3758,17 @@ def render(rows, prows, ref_ym, pending, stats, meta) -> str:
 <body>
 <div class="wrap">
 {head}
-{render_timeline(rows, meta["pend"], ref_ym, meta["mc"], sec=1)}
-{render_charts(rows, ref_ym, meta["n_months"], stats, sec=2, pend=meta["pend"])}
-{render_heatmap(rows, ref_ym, meta["heat_months"], sec=3,
-                default_n=meta["heat_default"], pend=meta["pend"])}
-{render_inflection(rows, ref_ym, sec=4)}
-{render_pending(pending, prows, ref_ym, it_total, n=5, rows=rows)}
-{render_table(rows, ref_ym, n=6, clickable=meta["table_clickable"], pend=meta["pend"], mc=meta["mc"])}
-{render_movers(rows, ref_ym, sec=7)}
+{body}
 {MODAL_HTML}
 {GROUP_HTML.replace("__C_YOY__", LINE_COL).replace("__C_MOM__", MOM_COL).replace("__C_QOQ__", QOQ_COL)}
 <footer>
 출처: TWSE t187ap05_L / TPEx mopsfin_t187ap05_O / MOPS t21sc03
-(원본 단위: 천 NTD &rarr; 화면 표시 백만 NTD)<br>
+· 단위: mil NTD<br>
 YoY·MoM·누계YoY는 build 시점에 원본 절대금액에서 매번 재계산합니다(DB 미저장).
 전년동월 자료가 없으면 0이 아닌 빈칸으로 둡니다.
 누계YoY = 회사 신고 누계영업수익(당월) ÷ 누계영업수익(전년 동월) - 1.<br>
-한글명 3층: names.py(수동) &rarr; names_auto.py(한자 음독) &rarr; 한자명.
-종목명에 마우스를 올리면 한자 원명이 나옵니다.<br>
-생성 {esc(built)} &nbsp;·&nbsp; 차트 대상은 groups.py에서 관리
+<br>
+갱신 {esc(built)} KST
 </footer>
 </div>
 <script>
@@ -3624,7 +3780,7 @@ YoY·MoM·누계YoY는 build 시점에 원본 절대금액에서 매번 재계�
 wire('tAll'); wire('tPend');
 wire('tTL');
 wire('tTLU');
-wireModal(); wireLineToggles(); wireHeatTabs(); wireTimeline(1.0);
+wireModal(); wireFind(); wireMenu(); wireLineToggles(); wireHeatTabs(); wireTimeline(1.0);
 wireNumToggle({meta["n_months"] + (1 if meta["pend"] else 0)});
 wireJumps(); wireGroupModal();
 wireHeatPeriod({meta["heat_months"] + (1 if meta["pend"] else 0)}, {meta["heat_default"]});

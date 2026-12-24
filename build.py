@@ -1176,6 +1176,8 @@ h2 .meta {{ font-size:18px; font-weight:400; color:#c3ced7; letter-spacing:-.01e
 .sg .lgk:has(input:checked), .tab.on, .pertabs .tab.on {{ background:#22303c; color:#fff; font-weight:800; box-shadow:inset 0 -3px 0 var(--a1); }}
 .ggrid {{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:30px 12px; }}
 .gs {{ min-width:0; grid-column:span 4; }}
+/* 첫 화면 먼저 -- 화면 밖 구역은 첫 화면이 뜬 뒤 쉬는 틈에 차례로 그린다(wireParts). 다 그리면 parts 가 빠져 전과 똑같다 */
+html.parts .gs, html.parts .sec:not(#s0) {{ content-visibility:auto; contain-intrinsic-size:auto 700px; }}
 .gs.k1 {{ grid-column:span 1; }} .gs.k2 {{ grid-column:span 2; }} .gs.k3 {{ grid-column:span 3; }}
 .gs .grid3 {{ gap:12px; margin:0; grid-template-columns:repeat(4,minmax(0,1fr)); }}
 .gs.k1 .grid3 {{ grid-template-columns:minmax(0,1fr); }}
@@ -1394,6 +1396,31 @@ function wireMenu(){
     a.forEach(function(x, i){ x.classList.toggle('on', i === k); });
   }
   addEventListener('scroll', run, {passive:true}); run();
+}
+// 화면 밖 구역을 쉬는 틈에 하나씩 그린다. 메뉴·점프로 자리를 옮기기 전에는 남은 것을 한꺼번에 그려 자리가 어긋나지 않게 한다
+function wireParts(){
+  var h = document.documentElement;
+  if (!h.classList.contains('parts')) return;
+  var q = Array.prototype.slice.call(document.querySelectorAll('.gs, .sec:not(#s0)')), done = q.slice();
+  var idle = window.requestIdleCallback || function(f){ return setTimeout(f, 30); };
+  function all(){
+    if (!done) return;
+    h.classList.remove('parts');
+    done.forEach(function(x){ x.style.contentVisibility = ''; });
+    done = null; q = [];
+  }
+  function step(){
+    if (!done) return;
+    if (!q.length){ all(); return; }
+    q.shift().style.contentVisibility = 'visible';
+    requestAnimationFrame(function(){ idle(step, {timeout:400}); });
+  }
+  document.addEventListener('click', function(e){
+    if (done && e.target.closest('a[href^="#"], .jump, #findList, .fab')) all();
+  }, true);
+  addEventListener('beforeprint', all);
+  addEventListener('hashchange', all);
+  requestAnimationFrame(function(){ setTimeout(function(){ idle(step, {timeout:400}); }, 60); });
 }
 // mark a column as the active sort without reordering (rows arrive pre-sorted)
 function markSorted(tblId, idx, dir){
@@ -3754,6 +3781,7 @@ def render(rows, prows, ref_ym, pending, stats, meta) -> str:
 <link href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@300..800&display=swap"
       rel="stylesheet">
 <style>{CSS}</style>
+<script>if (!location.hash) document.documentElement.classList.add('parts');</script>
 </head>
 <body>
 <div class="wrap">
@@ -3780,7 +3808,7 @@ YoY·MoM·누계YoY는 build 시점에 원본 절대금액에서 매번 재계�
 wire('tAll'); wire('tPend');
 wire('tTL');
 wire('tTLU');
-wireModal(); wireFind(); wireMenu(); wireLineToggles(); wireHeatTabs(); wireTimeline(1.0);
+wireParts(); wireModal(); wireFind(); wireMenu(); wireLineToggles(); wireHeatTabs(); wireTimeline(1.0);
 wireNumToggle({meta["n_months"] + (1 if meta["pend"] else 0)});
 wireJumps(); wireGroupModal();
 wireHeatPeriod({meta["heat_months"] + (1 if meta["pend"] else 0)}, {meta["heat_default"]});

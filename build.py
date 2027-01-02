@@ -1154,7 +1154,7 @@ body {{ padding:0 0 80px; }}
 #findList:not(:has(button)) {{ padding:14px 22px; }}
 #findList[hidden] {{ display:none; }}
 #findList button {{ display:flex; align-items:baseline; gap:14px; width:100%; padding:12px 22px; background:none; border:0; border-top:1px solid #1e2831; color:#fff; font:inherit; text-align:left; cursor:pointer; }}
-#findList button.on, #findList button:hover {{ background:#1b2732; }}
+#findList button.on, html:not(.smo) #findList button:hover {{ background:#1b2732; }}
 #findList i {{ font-style:normal; font-weight:700; color:#8fb8dc; }}
 #findList b {{ font-weight:700; }}
 #findList span {{ margin-left:auto; font-size:17px; color:#c3ced7; }}
@@ -3791,7 +3791,7 @@ def render(rows, prows, ref_ym, pending, stats, meta) -> str:
       rel="stylesheet">
 <style>{CSS}</style>
 <script>if (!location.hash) document.documentElement.classList.add('parts');</script>
-<script async src="https://shogun-cb.github.io/common/motion.js" data-pop="#mdBack .mdbox"></script>
+<script async src="https://shogun-cb.github.io/common/motion.js" data-pop="#mdBack .mdbox" data-find=".find" data-glow="#findList button"></script>
 </head>
 <body>
 <div class="wrap">

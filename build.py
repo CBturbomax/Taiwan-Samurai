@@ -1339,9 +1339,16 @@ function wireFilters(cfg){
 function wireFind(){
   var q = document.getElementById('find'), box = document.getElementById('findList');
   if (!q) return;
+  // 초성만 쳐도 찾는다(ㅍㅅㅋ → 폭스콘)
+  function cho(t){
+    return t.replace(/\\s/g, '').split('').map(function(c){
+      var u = c.charCodeAt(0) - 44032;
+      return u >= 0 && u < 11172 ? 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.charAt(Math.floor(u / 588)) : c;
+    }).join('');
+  }
   var all = Object.keys(SMETA).map(function(c, i){
     var m = SMETA[c];
-    return {c:c, m:m, i:i, s:(c + ' ' + m.k + ' ' + m.e + ' ' + m.z).toLowerCase()};
+    return {c:c, m:m, i:i, s:(c + ' ' + m.k + ' ' + m.e + ' ' + m.z).toLowerCase(), h:cho(m.k)};
   });
   var hits = [], at = 0;
   function close(){ box.hidden = true; }
@@ -1349,13 +1356,15 @@ function wireFind(){
   function draw(){
     var t = q.value.trim().toLowerCase();
     if (!t){ hits = []; close(); return; }
+    var C = /^[ㄱ-ㅎ]+$/.test(t);
     function rank(x){                       // 코드가 맞는 것, 낱말 첫머리가 맞는 것, 나머지. 같은 순위면 매출 큰 순
+      if (C) return x.h.indexOf(t) ? 1 : 0;
       if (x.c.indexOf(t) === 0) return 0;
       var i = x.s.indexOf(t);
       while (i > 0 && !/[ (·\\-]/.test(x.s.charAt(i - 1))) i = x.s.indexOf(t, i + 1);
       return i >= 0 ? 1 : 2;
     }
-    hits = all.filter(function(x){ return x.s.indexOf(t) >= 0; })
+    hits = all.filter(function(x){ return (C ? x.h : x.s).indexOf(t) >= 0; })
       .sort(function(a, b){ return rank(a) - rank(b) || a.i - b.i; }).slice(0, 8);
     at = 0; box.textContent = '';
     if (!hits.length) box.textContent = '없는 종목';
@@ -3782,6 +3791,7 @@ def render(rows, prows, ref_ym, pending, stats, meta) -> str:
       rel="stylesheet">
 <style>{CSS}</style>
 <script>if (!location.hash) document.documentElement.classList.add('parts');</script>
+<script async src="https://shogun-cb.github.io/common/motion.js" data-pop="#mdBack .mdbox"></script>
 </head>
 <body>
 <div class="wrap">

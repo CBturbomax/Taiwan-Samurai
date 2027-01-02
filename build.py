@@ -1336,6 +1336,32 @@ function wireFilters(cfg){
   run();
 }
 // 맨 위 검색: 이름(한글·영문·한자)이나 코드로 찾아 종목 창을 연다
+/* 치는 도중에도 찾기('래ㅇ', '무인ㅇ'). 어닝사무라이 build.py 와 같은 함수 */
+const hgUnits = q => {
+  const CH = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JO = ['', 'ㄱ', 'ㄲ', 'ㄱㅅ', 'ㄴ', 'ㄴㅈ', 'ㄴㅎ', 'ㄷ', 'ㄹ', 'ㄹㄱ', 'ㄹㅁ', 'ㄹㅂ', 'ㄹㅅ', 'ㄹㅌ', 'ㄹㅍ', 'ㄹㅎ', 'ㅁ', 'ㅂ', 'ㅂㅅ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const at = n => String.fromCharCode(44032 + n), ini = c => { const i = CH.indexOf(c) * 588; return '[' + c + at(i) + '-' + at(i + 587) + ']'; };
+  const A = [...q];
+  return A.map((c, i) => {
+    if (CH.includes(c)) return ini(c);
+    const u = c.charCodeAt(0) - 44032;
+    if (!(u >= 0 && u < 11172)) return c.replace(/[.*+?^${}()|[\\]\\\\\\/-]/g, '\\\\$&');
+    const v = (u / 28 | 0) % 21, t = u % 28, last = i === A.length - 1;
+    const tw = [[1, 5], [3, 7], [10, 11, 15]].find(g => g.includes(v)) || [v];
+    return '(?:' + tw.map(w => {
+      const b = (u / 588 | 0) * 588 + w * 28;
+      if (!last) return at(b + t);
+      if (!t) return '[' + at(b) + '-' + at(b + 27) + ']';
+      const j = JO[t], nx = j.slice(-1);
+      return at(b + t) + '|' + at(b + (j.length > 1 ? JO.indexOf(j[0]) : 0)) + ini(nx);
+    }).join('|') + ')';
+  });
+};
+let hgLast = {};
+const hgRe = q => {
+  if (hgLast.q === q) return hgLast;
+  const U = hgUnits(q);
+  return hgLast = { q, cho: /^[ㄱ-ㅎ]+$/.test(q), n: new RegExp(U.join('')), w: new RegExp('(^|[^0-9a-z가-힣ㄱ-ㅎ])(' + U.join("[\\\\s·.,&'()-]*") + ')', 'i') };
+};
 function wireFind(){
   var q = document.getElementById('find'), box = document.getElementById('findList');
   if (!q) return;
@@ -1360,11 +1386,9 @@ function wireFind(){
     function rank(x){                       // 코드가 맞는 것, 낱말 첫머리가 맞는 것, 나머지. 같은 순위면 매출 큰 순
       if (C) return x.h.indexOf(t) ? 1 : 0;
       if (x.c.indexOf(t) === 0) return 0;
-      var i = x.s.indexOf(t);
-      while (i > 0 && !/[ (·\\-]/.test(x.s.charAt(i - 1))) i = x.s.indexOf(t, i + 1);
-      return i >= 0 ? 1 : 2;
+      return hgRe(t).w.test(x.s) ? 1 : 2;
     }
-    hits = all.filter(function(x){ return (C ? x.h : x.s).indexOf(t) >= 0; })
+    hits = all.filter(function(x){ return C ? x.h.indexOf(t) >= 0 : x.s.indexOf(t) >= 0 || hgRe(t).w.test(x.s); })
       .sort(function(a, b){ return rank(a) - rank(b) || a.i - b.i; }).slice(0, 8);
     at = 0; box.textContent = '';
     if (!hits.length) box.textContent = '없는 종목';
